@@ -9,6 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js"></script>
+    <script type="module" src="./fit-parser-loader.js"></script>
     <!-- Tailwind CSS via CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter e JetBrains Mono para números tabulares precisos -->
@@ -495,6 +496,20 @@
                     </div>
                 </div>
 
+                <div id="run-activity-import-panel" class="hidden mb-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-sky-300">Importar corrida do relógio</p>
+                            <p class="mt-1 text-[11px] text-slate-400">Selecione um arquivo FIT ou GPX exportado pelo relógio. O arquivo é processado neste dispositivo.</p>
+                        </div>
+                        <input id="run-activity-file" type="file" accept=".fit,.gpx,application/gpx+xml,application/octet-stream" class="hidden" onchange="importRunActivity(this.files[0])">
+                        <button id="run-activity-import-btn" type="button" onclick="document.getElementById('run-activity-file').click()" class="shrink-0 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500/20">
+                            Selecionar FIT/GPX
+                        </button>
+                    </div>
+                    <p id="run-activity-import-status" class="mt-2 hidden text-[11px] text-slate-300" aria-live="polite"></p>
+                </div>
+
                 <!-- Botão Enorme de Toque Rápido + Botão de Correção (-1) -->
                 <div class="flex gap-2.5">
                     <button onclick="decrementRep()" class="w-16 rounded-2xl bg-slate-800 hover:bg-slate-700 active:bg-slate-950 border border-slate-700 text-slate-300 font-black text-2xl flex items-center justify-center transition" title="Corrigir (-1)">
@@ -860,6 +875,7 @@
 
         const ABDOMINAL_MIN_EXCURSION_DEGREES = 12;
         const EXECUTION_ANGLE_RANGE_DEGREES = 180;
+        const RUN_ACTIVITY_MAX_FILE_SIZE = 25 * 1024 * 1024;
 
         let state = {
             activeId: 'barra',
@@ -1308,10 +1324,13 @@
                 id === 'corrida' ? 'Distância Acumulada' : 'Repetições Concluídas';
 
             const extraMetersBar = document.getElementById('extra-meters-bar');
+            const runActivityImportPanel = document.getElementById('run-activity-import-panel');
             if (id === 'corrida') {
                 extraMetersBar.classList.remove('hidden');
+                runActivityImportPanel.classList.remove('hidden');
             } else {
                 extraMetersBar.classList.add('hidden');
+                runActivityImportPanel.classList.add('hidden');
             }
 
             state.isRunning = false;
@@ -1769,6 +1788,327 @@
             }
         }
 
+        function getElementsByLocalName(root, name) {
+            return Array.from(root.getElementsByTagName('*'))
+                .filter(element => (element.localName || element.nodeName.split(':').pop()).toLowerCase() === name);
+        }
+
+        function finiteValue(value) {
+            if (value === null || value === undefined || value === '') return null;
+            const number = Number(value);
+            return Number.isFinite(number) ? number : null;
+        }
+
+        function firstPositiveValue(...values) {
+            return values.map(finiteValue).find(value => value !== null && value > 0) || null;
+        }
+
+        function distanceBetweenPoints(first, second) {
+            const radians = degrees => degrees * Math.PI / 180;
+            const latitudeDelta = radians(second.latitude - first.latitude);
+            const longitudeDelta = radians(second.longitude - first.longitude);
+            const latitude1 = radians(first.latitude);
+            const latitude2 = radians(second.latitude);
+            const haversine = Math.min(1, Math.sin(latitudeDelta / 2) ** 2
+                + Math.cos(latitude1) * Math.cos(latitude2) * Math.sin(longitudeDelta / 2) ** 2);
+            return 6371000 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+        }
+
+        function calculateTrackMetrics(segments) {
+            let distanceMeters = 0;
+            let elevationGain = 0;
+            let elevationLoss = 0;
+            let hasElevation = false;
+            const points = segments.flat();
+
+            segments.forEach(segment => {
+                for (let index = 1; index < segment.length; index += 1) {
+                    distanceMeters += distanceBetweenPoints(segment[index - 1], segment[index]);
+                    const previousElevation = segment[index - 1].elevation;
+                    const currentElevation = segment[index].elevation;
+                    if (previousElevation !== null && currentElevation !== null) {
+                        const elevationDelta = currentElevation - previousElevation;
+                        if (elevationDelta > 0) elevationGain += elevationDelta;
+                        if (elevationDelta < 0) elevationLoss += Math.abs(elevationDelta);
+                        hasElevation = true;
+                    }
+                }
+            });
+
+            return {
+                distanceMeters,
+                elevationGain: hasElevation ? elevationGain : null,
+                elevationLoss: hasElevation ? elevationLoss : null,
+                points
+            };
+        }
+
+        function elapsedFromTrack(points) {
+            const timestamps = points
+                .map(point => point.timestamp)
+                .filter(timestamp => timestamp !== null)
+                .sort((first, second) => first - second);
+            if (timestamps.length < 2) return null;
+            const elapsedSeconds = (timestamps[timestamps.length - 1] - timestamps[0]) / 1000;
+            return elapsedSeconds > 0 ? elapsedSeconds : null;
+        }
+
+        function heartRateMetrics(points) {
+            const values = points
+                .map(point => point.heartRate)
+                .filter(value => value !== null && value > 0);
+            if (!values.length) return { averageHeartRate: null, maxHeartRate: null };
+            return {
+                averageHeartRate: values.reduce((sum, value) => sum + value, 0) / values.length,
+                maxHeartRate: values.reduce((maximum, value) => Math.max(maximum, value), 0)
+            };
+        }
+
+        function parseGpxActivity(contents) {
+            const documentXml = new DOMParser().parseFromString(contents, 'application/xml');
+            if (getElementsByLocalName(documentXml, 'parsererror').length) {
+                throw new Error('O GPX não é um XML válido.');
+            }
+
+            const trackSegments = getElementsByLocalName(documentXml, 'trkseg')
+                .map(segment => getElementsByLocalName(segment, 'trkpt'))
+                .filter(segment => segment.length);
+            let pointGroups = trackSegments;
+            if (!pointGroups.length) {
+                const trackPoints = getElementsByLocalName(documentXml, 'trkpt');
+                const routePoints = getElementsByLocalName(documentXml, 'rtept');
+                const points = trackPoints.length ? trackPoints : routePoints;
+                if (points.length) pointGroups = [points];
+            }
+
+            const parsedSegments = pointGroups.map(segment => segment.map(element => {
+                const latitude = finiteValue(element.getAttribute('lat'));
+                const longitude = finiteValue(element.getAttribute('lon'));
+                if (latitude === null || longitude === null
+                    || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+
+                const children = getElementsByLocalName(element, 'time');
+                const elevationElement = getElementsByLocalName(element, 'ele')[0];
+                const heartRateElement = getElementsByLocalName(element, 'hr')[0];
+                const timestamp = children.length ? Date.parse(children[0].textContent) : NaN;
+                return {
+                    latitude,
+                    longitude,
+                    elevation: elevationElement ? finiteValue(elevationElement.textContent) : null,
+                    timestamp: Number.isFinite(timestamp) ? timestamp : null,
+                    heartRate: heartRateElement ? finiteValue(heartRateElement.textContent) : null
+                };
+            }).filter(Boolean)).filter(segment => segment.length);
+
+            const metrics = calculateTrackMetrics(parsedSegments);
+            if (metrics.points.length < 2) {
+                throw new Error('O GPX não contém pontos suficientes para calcular a corrida e o trajeto.');
+            }
+
+            const heartRates = heartRateMetrics(metrics.points);
+            const timestamps = metrics.points
+                .map(point => point.timestamp)
+                .filter(timestamp => timestamp !== null)
+                .sort((first, second) => first - second);
+            return {
+                source: 'GPX',
+                distanceMeters: metrics.distanceMeters,
+                durationSeconds: elapsedFromTrack(metrics.points),
+                startTime: timestamps.length ? timestamps[0] : null,
+                elevationGain: metrics.elevationGain,
+                elevationLoss: metrics.elevationLoss,
+                averageHeartRate: heartRates.averageHeartRate,
+                maxHeartRate: heartRates.maxHeartRate,
+                averageCadence: null,
+                calories: null,
+                maxSpeed: null,
+                points: metrics.points
+            };
+        }
+
+        async function parseFitActivity(file) {
+            if (typeof window.loadTafFitParser !== 'function') {
+                throw new Error('O módulo de leitura FIT ainda não está disponível. Recarregue a página e tente novamente.');
+            }
+
+            const FitParser = await window.loadTafFitParser();
+            const parser = new FitParser({
+                force: false,
+                lengthUnit: 'm',
+                speedUnit: 'm/s'
+            });
+            const parsedFile = await parser.parseAsync(await file.arrayBuffer());
+            const sessions = Array.isArray(parsedFile.sessions) ? parsedFile.sessions : [];
+            if (!sessions.length) {
+                throw new Error('O FIT não contém uma atividade reconhecida.');
+            }
+
+            const session = sessions.find(item => String(item.sport || '').toLowerCase().includes('run'))
+                || sessions[0];
+            const sport = String(session.sport || '').toLowerCase();
+            if (sport && sport !== 'generic' && !sport.includes('run')) {
+                throw new Error(`O arquivo FIT é de ${session.sport}, não de corrida.`);
+            }
+
+            const records = Array.isArray(parsedFile.records) ? parsedFile.records : [];
+            const points = records.map(record => {
+                const latitude = finiteValue(record.position_lat);
+                const longitude = finiteValue(record.position_long);
+                if (latitude === null || longitude === null
+                    || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+                const timestamp = record.timestamp ? Date.parse(record.timestamp) : NaN;
+                return {
+                    latitude,
+                    longitude,
+                    elevation: finiteValue(record.enhanced_altitude) ?? finiteValue(record.altitude),
+                    timestamp: Number.isFinite(timestamp) ? timestamp : null,
+                    heartRate: finiteValue(record.heart_rate)
+                };
+            }).filter(Boolean);
+            const metrics = calculateTrackMetrics(points.length ? [points] : []);
+            const lastRecord = records[records.length - 1] || {};
+            const distanceMeters = firstPositiveValue(
+                session.total_distance,
+                lastRecord.distance,
+                metrics.distanceMeters
+            );
+            const durationSeconds = firstPositiveValue(
+                session.total_elapsed_time,
+                session.total_timer_time,
+                elapsedFromTrack(metrics.points)
+            );
+            const heartRates = heartRateMetrics(records.map(record => ({
+                heartRate: finiteValue(record.heart_rate)
+            })));
+
+            return {
+                source: 'FIT',
+                distanceMeters,
+                durationSeconds,
+                startTime: session.start_time ? Date.parse(session.start_time) : metrics.points[0]?.timestamp ?? null,
+                elevationGain: firstPositiveValue(session.total_ascent, metrics.elevationGain),
+                elevationLoss: firstPositiveValue(session.total_descent, metrics.elevationLoss),
+                averageHeartRate: firstPositiveValue(session.avg_heart_rate, heartRates.averageHeartRate),
+                maxHeartRate: firstPositiveValue(session.max_heart_rate, heartRates.maxHeartRate),
+                averageCadence: firstPositiveValue(session.avg_cadence),
+                calories: firstPositiveValue(session.total_calories),
+                maxSpeed: firstPositiveValue(session.max_speed),
+                points: metrics.points
+            };
+        }
+
+        function decimateTrack(points, maxPoints = 120) {
+            if (points.length <= maxPoints) {
+                return points.map(point => ({
+                    latitude: point.latitude,
+                    longitude: point.longitude
+                }));
+            }
+            return Array.from({ length: maxPoints }, (_, index) => {
+                const pointIndex = Math.round(index * (points.length - 1) / (maxPoints - 1));
+                return {
+                    latitude: points[pointIndex].latitude,
+                    longitude: points[pointIndex].longitude
+                };
+            });
+        }
+
+        function formatActivityTimestamp(timestamp) {
+            if (!Number.isFinite(timestamp)) return 'Data não informada';
+            const date = new Date(timestamp);
+            if (Number.isNaN(date.getTime())) return 'Data não informada';
+            const dateText = date.toLocaleDateString('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+            });
+            const timeText = date.toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            return `${dateText} às ${timeText}`;
+        }
+
+        async function importRunActivity(file) {
+            if (!file) return;
+
+            const button = document.getElementById('run-activity-import-btn');
+            const input = document.getElementById('run-activity-file');
+            const status = document.getElementById('run-activity-import-status');
+            button.disabled = true;
+            button.textContent = 'Importando...';
+            status.classList.remove('hidden');
+            status.textContent = 'Lendo atividade e analisando os dados...';
+
+            try {
+                if (file.size > RUN_ACTIVITY_MAX_FILE_SIZE) {
+                    throw new Error('O arquivo excede o limite de 25 MB.');
+                }
+
+                const extension = file.name.split('.').pop().toLowerCase();
+                let activity;
+                if (extension === 'gpx') {
+                    activity = parseGpxActivity(await file.text());
+                } else if (extension === 'fit') {
+                    activity = await parseFitActivity(file);
+                } else {
+                    throw new Error('Formato não reconhecido. Selecione um arquivo .FIT ou .GPX.');
+                }
+
+                if (!Number.isFinite(activity.distanceMeters) || activity.distanceMeters <= 0) {
+                    throw new Error('Não foi possível encontrar a distância da corrida no arquivo.');
+                }
+
+                const result = Math.round(activity.distanceMeters);
+                const target = state.targets.corrida;
+                const durationSeconds = finiteValue(activity.durationSeconds);
+                const entry = {
+                    id: Date.now(),
+                    exerciseId: 'corrida',
+                    exerciseName: 'Corrida importada',
+                    result,
+                    unit: 'metros',
+                    target,
+                    passed: false,
+                    elapsedText: durationSeconds ? formatTime(durationSeconds) : 'Não informado',
+                    pace: durationSeconds ? calculatePaceString(result, durationSeconds) : null,
+                    timestamp: formatActivityTimestamp(activity.startTime),
+                    source: activity.source,
+                    averageHeartRate: finiteValue(activity.averageHeartRate),
+                    maxHeartRate: finiteValue(activity.maxHeartRate),
+                    elevationGain: finiteValue(activity.elevationGain),
+                    elevationLoss: finiteValue(activity.elevationLoss),
+                    averageCadence: finiteValue(activity.averageCadence),
+                    calories: finiteValue(activity.calories),
+                    maxSpeed: finiteValue(activity.maxSpeed),
+                    gpsPointCount: activity.points.length,
+                    track: decimateTrack(activity.points)
+                };
+                const updatedHistory = [entry, ...state.history];
+                try {
+                    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updatedHistory));
+                } catch (error) {
+                    console.error('Erro ao salvar atividade importada no histórico local:', error);
+                    throw new Error('Não foi possível salvar no histórico local. Libere espaço no navegador e tente novamente.');
+                }
+
+                state.history = updatedHistory;
+                renderHistory();
+                const gpsSummary = entry.gpsPointCount >= 2 ? 'Trajeto GPS incluído.' : 'O arquivo não contém trajeto GPS.';
+                status.textContent = `${result.toLocaleString('pt-BR')} m importados. ${gpsSummary}`;
+                showToast('Corrida importada para o histórico local!', 'success');
+            } catch (error) {
+                console.error('Erro ao importar atividade de corrida:', error);
+                const message = error instanceof Error ? error.message : String(error);
+                status.textContent = `Não foi possível importar: ${message}`;
+                showToast(`Falha na importação: ${message}`, 'warning');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Selecionar FIT/GPX';
+                input.value = '';
+            }
+        }
+
         function calculatePaceString(meters, elapsedSeconds) {
             if (meters <= 0 || elapsedSeconds <= 0) return '--:-- /km';
             const km = meters / 1000;
@@ -1871,6 +2211,38 @@
             showToast('Treino salvo no histórico com sucesso!', 'success');
         }
 
+        function renderRoutePreview(track) {
+            if (!Array.isArray(track)) return '';
+            const points = track.filter(point => Number.isFinite(point.latitude)
+                && Number.isFinite(point.longitude)
+                && Math.abs(point.latitude) <= 90
+                && Math.abs(point.longitude) <= 180);
+            if (points.length < 2) return '';
+
+            const centerLatitude = points.reduce((sum, point) => sum + point.latitude, 0) / points.length;
+            const longitudeScale = Math.cos(centerLatitude * Math.PI / 180);
+            const projected = points.map(point => ({
+                x: point.longitude * longitudeScale,
+                y: point.latitude
+            }));
+            const minX = Math.min(...projected.map(point => point.x));
+            const maxX = Math.max(...projected.map(point => point.x));
+            const minY = Math.min(...projected.map(point => point.y));
+            const maxY = Math.max(...projected.map(point => point.y));
+            const rangeX = maxX - minX || 1;
+            const rangeY = maxY - minY || 1;
+            const scale = Math.min(108 / rangeX, 40 / rangeY);
+            const offsetX = (120 - rangeX * scale) / 2;
+            const offsetY = (48 - rangeY * scale) / 2;
+            const line = projected.map(point => {
+                const x = offsetX + (point.x - minX) * scale;
+                const y = 44 - offsetY - (point.y - minY) * scale;
+                return `${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(' ');
+
+            return `<svg class="mt-2 h-12 w-32 rounded-lg border border-sky-500/20 bg-slate-950/60 p-1" viewBox="0 0 120 48" role="img" aria-label="Trajeto GPS da corrida"><polyline points="${line}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        }
+
         function renderHistory() {
             const list = document.getElementById('history-list');
             const countBadge = document.getElementById('history-count');
@@ -1895,8 +2267,8 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-sm text-white truncate">${item.exerciseName}</span>
-                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
-                                ${item.passed ? 'Aprovado' : 'Em Evolução'}
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.source ? 'bg-sky-500/15 text-sky-300' : item.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
+                                ${item.source === 'FIT' ? 'Relógio · FIT' : item.source === 'GPX' ? 'Relógio · GPX' : item.passed ? 'Aprovado' : 'Em Evolução'}
                             </span>
                         </div>
                         <div class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
@@ -1904,7 +2276,15 @@
                             <span>•</span>
                             <span class="font-mono">Tempo: ${item.elapsedText}</span>
                             ${item.pace ? `<span>•</span><span class="font-mono text-amber-400">${item.pace}</span>` : ''}
+                            ${item.averageHeartRate != null ? `<span>•</span><span>FC média ${Math.round(item.averageHeartRate)} bpm</span>` : ''}
+                            ${item.maxHeartRate != null ? `<span>•</span><span>FC máx. ${Math.round(item.maxHeartRate)} bpm</span>` : ''}
+                            ${item.elevationGain != null ? `<span>•</span><span>Subida +${Math.round(item.elevationGain)} m</span>` : ''}
+                            ${item.elevationLoss != null ? `<span>•</span><span>Descida -${Math.round(item.elevationLoss)} m</span>` : ''}
+                            ${item.averageCadence != null ? `<span>•</span><span>Cadência ${Math.round(item.averageCadence)} passos/min</span>` : ''}
+                            ${item.calories != null ? `<span>•</span><span>${Math.round(item.calories)} kcal</span>` : ''}
+                            ${item.maxSpeed != null ? `<span>•</span><span>Vel. máx. ${(item.maxSpeed * 3.6).toFixed(1)} km/h</span>` : ''}
                         </div>
+                        ${item.source && item.gpsPointCount >= 2 ? `<div class="text-[10px] text-sky-300 mt-1">Trajeto GPS · ${item.gpsPointCount} pontos</div>${renderRoutePreview(item.track)}` : ''}
                     </div>
 
                     <div class="flex items-center gap-3 shrink-0">
