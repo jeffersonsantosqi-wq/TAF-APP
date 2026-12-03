@@ -554,6 +554,11 @@
                     </button>
                 </div>
 
+                <button id="run-finish-save-btn" type="button" onclick="finishAndSaveRun()" class="hidden w-full mt-3 py-3.5 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 font-bold text-sm uppercase tracking-wide border border-red-500/40 transition flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <span>Finalizar corrida e salvar</span>
+                </button>
+
                 <!-- 6. Botão Salvar Treino no Histórico -->
                 <button onclick="saveResult()" class="w-full mt-3 py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-sm uppercase tracking-wide border border-amber-500/30 hover:border-amber-500/60 transition flex items-center justify-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
@@ -1379,10 +1384,13 @@
 
             startButton.classList.toggle('hidden', gpsState.isStarting || gpsState.isEnabled);
             stopButton.classList.toggle('hidden', !gpsState.isEnabled);
-            startButton.disabled = gpsState.isStarting || gpsState.isFinished;
             startButton.textContent = gpsState.isStarting
                 ? 'Aguardando GPS...'
-                : gpsState.isFinished ? 'GPS finalizado' : 'Iniciar com GPS';
+                : gpsState.isFinished || (state.activeId === 'corrida' && state.isFinalized)
+                    ? 'GPS finalizado'
+                    : 'Iniciar com GPS';
+            startButton.disabled = gpsState.isStarting || gpsState.isFinished
+                || (state.activeId === 'corrida' && state.isFinalized);
             metrics.classList.toggle('hidden', !gpsState.isEnabled && !gpsState.isFinished);
 
             if (gpsState.isStarting) {
@@ -1631,7 +1639,7 @@
         function startGpsRun() {
             if (state.activeId !== 'corrida') return;
             if (gpsState.isStarting || gpsState.isEnabled) return;
-            if (gpsState.isFinished) {
+            if (gpsState.isFinished || state.isFinalized) {
                 showToast('Salve o resultado ou zere o teste antes de iniciar outra corrida GPS.', 'warning');
                 return;
             }
@@ -2028,6 +2036,40 @@
             showToast(`Atividade finalizada: ${state.count} ${EXERCISES[state.activeId].unit}.`, 'success');
         }
 
+        function finishAndSaveRun() {
+            if (state.activeId !== 'corrida' || state.isFinalized) return;
+
+            const ex = EXERCISES.corrida;
+            const hasRecordedActivity = state.count > 0
+                || ex.duration - state.timeRemaining > 0
+                || (state.isRunning && !state.isPreparing);
+            if (!hasRecordedActivity) {
+                showToast('A corrida oficial ainda não começou; inicie o cronômetro antes de finalizar.', 'warning');
+                return;
+            }
+
+            if (gpsState.isStarting) {
+                gpsState.isStarting = false;
+                gpsState.pendingPosition = null;
+                updateGpsPanel('Corrida finalizada antes de o GPS iniciar.');
+            }
+            if (state.isRunning || state.isPreparing) pauseTimer();
+            if (gpsState.isEnabled || gpsState.isTracking) {
+                completeGpsRun('Corrida finalizada. Distância e trajeto parciais preservados.');
+            }
+
+            state.isFinalized = true;
+            document.getElementById('prep-banner').classList.add('hidden');
+            updateStatusBadge('Corrida finalizada', 'success');
+            updateControlsUI();
+            updateTimerUI();
+            updateCounterUI();
+            if (!gpsState.isFinished) {
+                updateGpsPanel('Corrida finalizada. Zere o teste para iniciar outra corrida GPS.');
+            }
+            saveResult();
+        }
+
         function updateControlsUI() {
             const startBtn = document.getElementById('start-btn');
             const pauseBtn = document.getElementById('pause-btn');
@@ -2035,6 +2077,7 @@
             const cameraStartBtn = document.getElementById('camera-start-btn');
             const cameraPauseBtn = document.getElementById('camera-pause-btn');
             const cameraFinishBtn = document.getElementById('camera-finish-btn');
+            const finishAndSaveBtn = document.getElementById('run-finish-save-btn');
             const ex = EXERCISES[state.activeId];
 
             if (state.isRunning || state.isPreparing) {
@@ -2070,6 +2113,14 @@
                 startBtnText.textContent = 'Zere para nova corrida';
                 cameraStartBtn.textContent = 'Zere para nova corrida';
             }
+
+            const hasStartedRun = (state.isRunning && !state.isPreparing)
+                || state.count > 0
+                || state.timeRemaining < ex.duration;
+            finishAndSaveBtn.classList.toggle(
+                'hidden',
+                state.activeId !== 'corrida' || state.isFinalized || !hasStartedRun
+            );
         }
 
         function updateStatusBadge(text, variant) {
