@@ -1,0 +1,3234 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#090D16">
+    <meta name="description" content="TREINO PARA O TAF PM/CBM">
+    <title>TAF PM/CBM MA - Treinador Oficial</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js"></script>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter e JetBrains Mono para números tabulares precisos -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        pmma: {
+                            dark: '#090D16',
+                            card: '#111827',
+                            border: '#1F2937',
+                            accent: '#F59E0B',
+                            accentHover: '#D97706',
+                            success: '#10B981',
+                            danger: '#EF4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Previne zoom duplo-toque em dispositivos móveis durante o treino intenso */
+        button {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+
+        #camera-stage.camera-fullscreen-mode {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            max-width: none;
+            aspect-ratio: auto;
+            border: 0;
+            border-radius: 0;
+            background: #000;
+        }
+
+        #camera-stage.camera-fullscreen-mode #camera-video,
+        #camera-stage.camera-fullscreen-mode #pose-overlay {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #camera-stage.camera-fullscreen-mode #camera-video {
+            object-fit: contain;
+        }
+
+        #pose-overlay {
+            object-fit: contain;
+        }
+
+        #camera-stage.camera-fullscreen-mode #camera-stage-controls {
+            bottom: max(1rem, env(safe-area-inset-bottom));
+            left: max(1rem, env(safe-area-inset-left));
+            right: max(1rem, env(safe-area-inset-right));
+        }
+
+        #camera-fullscreen-toolbar {
+            display: none;
+        }
+
+        #camera-stage.camera-fullscreen-mode #camera-fullscreen-toolbar {
+            display: flex;
+            top: max(1rem, env(safe-area-inset-top));
+            left: max(1rem, env(safe-area-inset-left));
+            right: max(1rem, env(safe-area-inset-right));
+        }
+
+        #camera-stage.camera-fullscreen-mode #pose-status {
+            top: 5.25rem;
+        }
+
+        #camera-stage.camera-fullscreen-mode #camera-fullscreen-btn {
+            top: max(5.25rem, calc(env(safe-area-inset-top) + 4.25rem));
+            right: max(1rem, env(safe-area-inset-right));
+        }
+
+        #camera-stage.camera-fullscreen-mode #camera-hud {
+            bottom: 6.75rem;
+        }
+
+        .fullscreen-exercise-btn[aria-pressed="true"] {
+            border-color: #f59e0b;
+            background: rgba(245, 158, 11, 0.25);
+            color: #fcd34d;
+        }
+
+        @media (max-width: 640px) {
+            #camera-stage.camera-fullscreen-mode #camera-stage-controls button {
+                min-height: 3.5rem;
+                font-size: 0.9rem;
+            }
+        }
+
+        .rep-btn-active:active {
+            transform: scale(0.97);
+        }
+
+        html.light-theme body {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+        }
+
+        html.light-theme [class~="bg-pmma-dark"] {
+            background-color: #f1f5f9 !important;
+        }
+
+        html.light-theme [class~="bg-pmma-card"],
+        html.light-theme [class~="bg-pmma-card/95"] {
+            background-color: #ffffff !important;
+        }
+
+        html.light-theme [class*="bg-slate-950"] {
+            background-color: #e2e8f0 !important;
+        }
+
+        html.light-theme [class*="bg-slate-900"] {
+            background-color: #f8fafc !important;
+        }
+
+        html.light-theme [class*="bg-slate-800"] {
+            background-color: #e2e8f0 !important;
+        }
+
+        html.light-theme [class*="bg-slate-700"] {
+            background-color: #cbd5e1 !important;
+        }
+
+        html.light-theme [class~="border-pmma-border"],
+        html.light-theme [class*="border-slate-800"],
+        html.light-theme [class*="border-slate-700"],
+        html.light-theme [class*="border-slate-600"] {
+            border-color: #cbd5e1 !important;
+        }
+
+        html.light-theme [class~="text-white"],
+        html.light-theme [class~="text-slate-100"] {
+            color: #0f172a !important;
+        }
+
+        html.light-theme [class~="text-slate-200"] {
+            color: #1e293b !important;
+        }
+
+        html.light-theme [class~="text-slate-300"] {
+            color: #334155 !important;
+        }
+
+        html.light-theme [class~="text-slate-400"] {
+            color: #475569 !important;
+        }
+
+        html.light-theme [class~="text-slate-500"],
+        html.light-theme [class~="text-slate-600"] {
+            color: #64748b !important;
+        }
+
+        html.light-theme button[class~="text-white"][class*="bg-blue-"],
+        html.light-theme button[class~="text-white"][class*="bg-red-"],
+        html.light-theme button[class~="text-white"][class*="bg-emerald-"],
+        html.light-theme button[class~="text-white"][class*="bg-pmma-danger"],
+        html.light-theme button[class~="text-white"][class*="from-blue-"],
+        html.light-theme [class~="bg-red-600/90"][class~="text-white"] {
+            color: #ffffff !important;
+        }
+
+        html.light-theme #camera-stage [class*="bg-slate-950"] {
+            background-color: rgba(2, 6, 23, 0.85) !important;
+        }
+
+        html.light-theme #camera-stage [class~="text-white"] {
+            color: #ffffff !important;
+        }
+
+        html.light-theme input,
+        html.light-theme select,
+        html.light-theme textarea {
+            color-scheme: light;
+        }
+
+        html.light-theme ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        html.light-theme ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+        }
+
+        /* Barra de rolagem discreta */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090D16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1F2937;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-pmma-dark text-slate-100 font-sans min-h-screen flex flex-col selection:bg-pmma-accent selection:text-pmma-dark">
+
+    <!-- Notificações Toast (Substitui alert nativo) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Modal de Confirmação Customizado (Substitui confirm nativo) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-pmma-card border border-pmma-border rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+            <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Confirmar ação</h3>
+            <p id="confirm-message" class="text-slate-400 text-sm mb-6">Tem certeza que deseja continuar?</p>
+            <div class="flex gap-3">
+                <button id="confirm-cancel-btn" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition">
+                    Cancelar
+                </button>
+                <button id="confirm-ok-btn" class="flex-1 py-3 px-4 rounded-xl bg-pmma-danger hover:bg-red-600 text-white font-semibold transition">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabeçalho Tático -->
+    <header class="bg-pmma-card/95 backdrop-blur-md border-b border-pmma-border sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-pmma-dark shadow-lg shadow-amber-500/20 shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-black text-lg tracking-tight text-white leading-none">TAF - PM/CBM </h1>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">Maranhão</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">O treino leva a perfeição - Jefferson Santos</p>
+                </div>
+            </div>
+
+            <!-- Controle de Áudio / Voz -->
+            <div class="flex items-center gap-2">
+            <button id="theme-toggle-btn" onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-amber-400 hover:bg-slate-700 transition" type="button" aria-label="Ativar modo claro" aria-pressed="false" title="Ativar modo claro">
+                <svg id="theme-light-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/>
+                </svg>
+                <svg id="theme-dark-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.5 6.5 0 0 0 8.268 8.268c.344-.215.825-.003.803.401"/>
+                </svg>
+            </button>
+            <button id="sound-toggle-btn" onclick="toggleSound()" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-amber-400 hover:bg-slate-700 transition flex items-center gap-1.5" title="Alternar Alertas Sonoros e Voz">
+                <svg id="sound-on-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <svg id="sound-off-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <line x1="23" y1="9" x2="17" y2="15"/>
+                    <line x1="17" y1="9" x2="23" y2="15"/>
+                </svg>
+                <span id="sound-label" class="text-xs font-bold hidden sm:inline">Som ON</span>
+            </button>
+            </div>
+        </div>
+
+        <!-- 1. Banner de Contagem Regressiva até o Dia do TAF -->
+        <div class="bg-slate-950/90 border-t border-slate-800/80">
+            <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    </span>
+                    <div id="taf-countdown-display" class="min-w-0">
+                        <span class="text-xs font-bold text-slate-300 block truncate">Data do TAF não definida</span>
+                        <span class="text-[11px] text-slate-500 block truncate">Configure o dia da prova para contagem regressiva</span>
+                    </div>
+                </div>
+
+                <!-- Seletor / Botão Rápido de Edição da Data do TAF -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <input type="date" id="taf-date-input" onchange="saveTafDate(this.value)" onblur="hideTafDateInput()" class="hidden bg-slate-900 border border-amber-500/50 text-slate-100 text-xs font-mono rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-400 [color-scheme:dark]">
+                    <button id="taf-date-btn" onclick="toggleTafDateInput()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-bold transition flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        <span id="taf-date-btn-text">Definir Data</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 flex flex-col gap-6">
+
+        <!-- 2. Seleção dos 4 Exercícios Oficiais -->
+        <section aria-label="Seleção de Exercício">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <!-- Barra Fixa -->
+                <button onclick="selectExercise('barra')" id="tab-barra" class="exercise-tab flex flex-col items-start p-3.5 rounded-2xl border transition-all text-left relative overflow-hidden">
+                    <div class="flex items-center justify-between w-full mb-1.5">
+                        <span class="p-1.5 rounded-lg bg-slate-800/80 text-amber-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M7 6v4a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V6"/><path d="M12 12v8"/><path d="M9 16l3-2 3 2"/></svg>
+                        </span>
+                        <span class="text-[11px] font-mono font-bold text-slate-400">01:00</span>
+                    </div>
+                    <span class="font-bold text-sm text-white leading-tight">Barra Fixa</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">ou Estática</span>
+                </button>
+
+                <!-- Abdominal Remador -->
+                <button onclick="selectExercise('abdominal')" id="tab-abdominal" class="exercise-tab flex flex-col items-start p-3.5 rounded-2xl border transition-all text-left relative overflow-hidden">
+                    <div class="flex items-center justify-between w-full mb-1.5">
+                        <span class="p-1.5 rounded-lg bg-slate-800/80 text-amber-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M4 19h16"/><path d="m7 19 4-7 4 4 3-5"/></svg>
+                        </span>
+                        <span class="text-[11px] font-mono font-bold text-slate-400">01:00</span>
+                    </div>
+                    <span class="font-bold text-sm text-white leading-tight">Abdominal</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">Deitado → sentado → deitado</span>
+                </button>
+
+                <!-- Meio Sugado -->
+                <button onclick="selectExercise('sugado')" id="tab-sugado" class="exercise-tab flex flex-col items-start p-3.5 rounded-2xl border transition-all text-left relative overflow-hidden">
+                    <div class="flex items-center justify-between w-full mb-1.5">
+                        <span class="p-1.5 rounded-lg bg-slate-800/80 text-amber-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                        </span>
+                        <span class="text-[11px] font-mono font-bold text-slate-400">01:00</span>
+                    </div>
+                    <span class="font-bold text-sm text-white leading-tight">Meio Sugado</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">Em pé → apoio → em pé</span>
+                </button>
+
+                <!-- Corrida 2.400m -->
+                <button onclick="selectExercise('corrida')" id="tab-corrida" class="exercise-tab flex flex-col items-start p-3.5 rounded-2xl border transition-all text-left relative overflow-hidden">
+                    <div class="flex items-center justify-between w-full mb-1.5">
+                        <span class="p-1.5 rounded-lg bg-slate-800/80 text-amber-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="4" r="2"/><path d="M15.59 13.51 12 10l-3 3 2.5 3.5L9 21"/><path d="m6 14 3-4 4 1 3-3"/></svg>
+                        </span>
+                        <span class="text-[11px] font-mono font-bold text-slate-400">12:00</span>
+                    </div>
+                    <span class="font-bold text-sm text-white leading-tight">Corrida 2.400m</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">Pista 400m</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. Painel Principal do Cronômetro e Execução -->
+        <section class="bg-pmma-card border border-pmma-border rounded-3xl p-5 sm:p-6 shadow-xl relative overflow-hidden">
+            
+            <!-- Cabeçalho do Card Ativo + Meta Editável -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 id="active-exercise-title" class="text-xl font-extrabold text-white">Barra Fixa / Estática</h2>
+                        <span id="status-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">Pronto</span>
+                    </div>
+                    <p id="active-exercise-desc" class="text-xs text-slate-400 mt-1">Tempo regulamentar: 1 minuto (60s)</p>
+                </div>
+
+                <!-- Box de Meta do Edital (Editável) -->
+                <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-3 py-2 rounded-2xl">
+                    <div class="text-right">
+                        <span class="block text-[10px] uppercase tracking-wider font-bold text-slate-400">Meta Alvo</span>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" id="target-input" min="1" max="10000" onchange="updateTarget(this.value)" 
+                                class="w-16 bg-slate-800 text-amber-400 font-mono font-extrabold text-sm text-center rounded-lg py-0.5 px-1 border border-slate-700 focus:outline-none focus:border-amber-500 tabular-nums">
+                            <span id="target-unit" class="text-xs font-bold text-slate-300">reps</span>
+                        </div>
+                    </div>
+                    <div id="goal-status-icon" class="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center text-slate-500 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Display Gigante do Timer -->
+            <div class="my-6 flex flex-col items-center justify-center relative">
+                <!-- Aviso de Preparação (5s) -->
+                <div id="prep-banner" class="hidden mb-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/50 text-amber-300 text-xs font-black uppercase tracking-widest animate-pulse">
+                    EM POSIÇÃO! PREPARE-SE...
+                </div>
+
+                <!-- Dígitos Gigantes -->
+                <div id="timer-display" class="font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-white select-none tabular-nums transition-colors duration-150">
+                    01:00:00
+                </div>
+
+                <!-- Barra de Progresso Linear -->
+                <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden mt-4 border border-slate-800 p-0.5">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-200" style="width: 100%"></div>
+                </div>
+
+                <!-- Chave (Toggle) Contagem Preparatória de 5 Segundos -->
+                <div class="mt-4 flex items-center justify-between w-full text-xs gap-2">
+                    <label class="inline-flex items-center gap-3 cursor-pointer select-none bg-slate-900/80 px-3.5 py-2 rounded-xl border border-slate-800 hover:border-slate-700 transition">
+                        <div class="relative inline-flex items-center">
+                            <input type="checkbox" id="prep-checkbox" checked class="sr-only peer">
+                            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                        </div>
+                        <span class="text-slate-300 font-medium">Preparação <strong class="text-amber-400">5s</strong> ("Em posição")</span>
+                    </label>
+
+                    <span id="elapsed-label" class="text-slate-400 font-mono tabular-nums">Decorrido: 00:00:00</span>
+                </div>
+            </div>
+
+            <!-- Controles do Cronômetro (Iniciar / Pausar / Zerar) -->
+            <div class="grid grid-cols-3 gap-3 mb-6">
+                <button id="start-btn" onclick="startTimer()" class="col-span-2 py-4 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-black text-lg tracking-wide uppercase shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span id="start-btn-text">Iniciar</span>
+                </button>
+
+                <button id="pause-btn" onclick="pauseTimer()" class="hidden col-span-2 py-4 px-6 rounded-2xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black text-lg tracking-wide uppercase shadow-lg shadow-amber-500/20 transition flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                    <span>Pausar</span>
+                </button>
+
+                <button onclick="resetTimer()" class="py-4 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-200 font-bold text-base uppercase tracking-wide border border-slate-700 transition flex items-center justify-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    <span>Zerar</span>
+                </button>
+            </div>
+
+            <!-- 5. Área de Contagem de Repetições / Voltas -->
+            <div id="counter-panel" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 transition-colors duration-300">
+                <div class="flex items-center justify-between mb-3 gap-2">
+                    <div>
+                        <span id="counter-label" class="text-xs font-bold uppercase tracking-wider text-slate-400">Repetições Concluídas</span>
+                        <div class="flex items-baseline gap-2 mt-0.5">
+                            <span id="rep-count" class="font-mono font-black text-4xl text-white tabular-nums">0</span>
+                            <span id="rep-subtext" class="text-sm font-bold text-amber-400">/ 6 meta</span>
+                        </div>
+                    </div>
+
+                    <!-- Métricas Extras (Pace Médio na Corrida ou Status da Meta) -->
+                    <div class="text-right">
+                        <span id="extra-metric-label" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Status da Meta</span>
+                        <span id="extra-metric-value" class="font-mono font-bold text-sm text-slate-300 tabular-nums">Faltam 6</span>
+                    </div>
+                </div>
+
+                <!-- Atalhos de Metros Extras (Visível apenas na Corrida 2.400m) -->
+                <div id="extra-meters-bar" class="hidden mb-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Metros extras:</span>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button onclick="addExtraMeters(50)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold text-amber-400 border border-slate-700 transition">+50m</button>
+                        <button onclick="addExtraMeters(100)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold text-amber-400 border border-slate-700 transition">+100m</button>
+                        <button onclick="addExtraMeters(200)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono font-bold text-amber-400 border border-slate-700 transition">+200m</button>
+                        <div class="flex items-center gap-1 ml-1">
+                            <input type="number" id="custom-meters-input" placeholder="m" min="1" max="2000" class="w-14 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white text-center focus:outline-none focus:border-amber-500">
+                            <button onclick="applyCustomMeters()" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition">+Add</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botão Enorme de Toque Rápido + Botão de Correção (-1) -->
+                <div class="flex gap-2.5">
+                    <button onclick="decrementRep()" class="w-16 rounded-2xl bg-slate-800 hover:bg-slate-700 active:bg-slate-950 border border-slate-700 text-slate-300 font-black text-2xl flex items-center justify-center transition" title="Corrigir (-1)">
+                        -1
+                    </button>
+
+                    <button id="main-rep-btn" onclick="incrementRep()" class="rep-btn-active flex-1 py-5 px-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-xl sm:text-2xl tracking-wide shadow-lg shadow-blue-600/25 border border-blue-400/30 transition flex items-center justify-center gap-3 select-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span id="main-rep-btn-text">+1 REPETIÇÃO</span>
+                    </button>
+                </div>
+
+                <!-- 6. Botão Salvar Treino no Histórico -->
+                <button onclick="saveResult()" class="w-full mt-3 py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-sm uppercase tracking-wide border border-amber-500/30 hover:border-amber-500/60 transition flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    <span>Salvar Treino no Histórico</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Módulo de Câmera de Conferência (Postura & Replay) -->
+        <section id="camera-section" class="bg-pmma-card border border-pmma-border rounded-3xl p-5 sm:p-6 shadow-xl overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-extrabold text-base sm:text-lg text-white">Câmera de Conferência</h3>
+                            <span id="camera-status-pill" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Desligada</span>
+                        </div>
+                        <p class="text-xs text-slate-400">Postura, linha guia de amplitude & replay da série</p>
+                        <p class="text-[11px] text-amber-300/80 mt-1">Android: use Chrome; iPhone: Safari. A câmera exige HTTPS; 127.0.0.1 só funciona no próprio aparelho.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <label for="camera-facing-select" class="sr-only">Escolher câmera</label>
+                    <select id="camera-facing-select" onchange="selectCameraFacing(this.value)" class="px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-500">
+                        <option value="user">Câmera frontal</option>
+                        <option value="environment">Câmera traseira</option>
+                    </select>
+                    <button id="toggle-camera-btn" onclick="toggleCamera()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm uppercase tracking-wide shadow-lg shadow-blue-600/20 transition flex items-center gap-2">
+                        <svg id="cam-btn-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                        <span id="toggle-camera-text">Abrir Câmera</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mensagem de Erro / Permissão Negada -->
+            <div id="camera-error-box" class="hidden mt-4 p-4 rounded-2xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs sm:text-sm flex items-start gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-red-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div>
+                    <strong class="font-bold text-red-300 block mb-0.5">Não foi possível acessar a câmera</strong>
+                    <span id="camera-error-msg">Verifique se você concedeu permissão de acesso à câmera no navegador ou se o dispositivo possui câmera ativa.</span>
+                </div>
+            </div>
+
+            <!-- Gaveta Expansível da Câmera -->
+            <div id="camera-drawer" class="hidden mt-5 pt-5 border-t border-slate-800 flex flex-col gap-4">
+                
+                <!-- Barra Superior de Controles da Câmera -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <!-- Espelhar Vídeo -->
+                        <button id="mirror-btn" onclick="toggleMirror()" class="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold transition flex items-center gap-1.5" title="Espelhar Imagem Horizontalmente">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 23 3 19 7 15"/><line x1="21" y1="19" x2="3" y2="19"/><polyline points="17 1 21 5 17 9"/><line x1="3" y1="5" x2="21" y2="5"/></svg>
+                            <span>Espelhar</span>
+                        </button>
+                    </div>
+
+                    <!-- Gravação Manual -->
+                    <div class="flex items-center gap-2">
+                        <button id="manual-rec-btn" onclick="toggleManualRecording()" class="px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 text-xs font-bold transition flex items-center gap-1.5">
+                            <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                            <span id="manual-rec-text">Gravar Agora</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Opção de Gravação Automática com o Cronômetro -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 px-3.5 py-2.5 rounded-xl border border-slate-800">
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs">
+                        <div class="relative inline-flex items-center">
+                            <input type="checkbox" id="auto-record-checkbox" checked class="sr-only peer">
+                            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-red-500"></div>
+                        </div>
+                        <span class="text-slate-300 font-medium">Gravar execução automaticamente ao iniciar o cronômetro</span>
+                    </label>
+                    <span class="text-[11px] text-slate-500">Inicia após os 5s de "Em posição"</span>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 px-3.5 py-2.5 rounded-xl border border-slate-800">
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs">
+                        <div class="relative inline-flex items-center">
+                            <input type="checkbox" id="auto-count-checkbox" checked class="sr-only peer">
+                            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                        </div>
+                        <span class="text-slate-300 font-medium">Contar movimentos automaticamente pela câmera</span>
+                    </label>
+                    <span id="pose-confidence" class="text-[11px] text-slate-500">Pose aguardando</span>
+                </div>
+                <p class="px-1 text-[11px] leading-relaxed text-slate-500">
+                    Mantenha somente o executante no enquadramento e o fundo livre. Para a câmera: barra fixa de frente; abdominal remador e meio sugado de lado. Desvios de execução não invalidam a repetição; a contagem exige que o ciclo completo seja detectado.
+                </p>
+
+                <div class="flex flex-col gap-2.5 bg-slate-900/90 px-3.5 py-3 rounded-xl border border-slate-800">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-200">Padrão de execução</span>
+                            <span id="execution-pattern-description" class="block text-[11px] text-slate-500 mt-0.5">Padrão moderado</span>
+                        </div>
+                        <span id="execution-pattern-tolerance" class="shrink-0 text-[11px] font-mono font-black px-2 py-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300">50%</span>
+                    </div>
+                    <button id="execution-pattern-toggle" type="button" onclick="toggleExecutionPattern()" class="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-black text-slate-300 transition" aria-pressed="false" aria-label="Padrão atual: Moderado. Alternar para Difícil.">
+                        <span id="execution-pattern-option-moderado" class="rounded-md bg-amber-500 px-2 py-1 text-slate-950">Moderado</span>
+                        <span aria-hidden="true" class="text-amber-400">↔</span>
+                        <span id="execution-pattern-option-dificil" class="px-2 py-1 text-slate-400">Difícil</span>
+                    </button>
+                </div>
+
+                <!-- Container do Vídeo com HUD Tático e Linha Guia -->
+                <div id="camera-stage" class="relative w-full aspect-video bg-slate-950 rounded-2xl overflow-hidden border-2 border-slate-800 shadow-inner">
+                    <video id="camera-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover transition-transform duration-200" style="transform: scaleX(-1);"></video>
+                    <canvas id="pose-overlay" class="absolute inset-0 w-full h-full pointer-events-none z-[12]"></canvas>
+                    <button id="camera-fullscreen-btn" onclick="toggleCameraFullscreen()" class="absolute top-14 right-3 z-30 px-3 py-2 rounded-xl bg-slate-950/85 border border-white/20 text-white text-xs font-bold shadow-lg" aria-label="Abrir câmera em tela cheia">
+                        Tela cheia
+                    </button>
+                    <div id="camera-fullscreen-toolbar" class="absolute z-30 items-center gap-2">
+                        <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto rounded-xl bg-slate-950/80 p-1.5">
+                            <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="barra" onclick="selectFullscreenExercise('barra')" aria-pressed="true">Barra</button>
+                            <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="abdominal" onclick="selectFullscreenExercise('abdominal')" aria-pressed="false">Abdominal</button>
+                            <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="sugado" onclick="selectFullscreenExercise('sugado')" aria-pressed="false">Meio sugado</button>
+                            <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="corrida" onclick="selectFullscreenExercise('corrida')" aria-pressed="false">Corrida</button>
+                            <button id="fullscreen-execution-pattern-toggle" type="button" onclick="toggleExecutionPattern()" class="shrink-0 rounded-lg border border-amber-400/60 bg-slate-950 px-2.5 py-2 text-[11px] font-black text-white" aria-pressed="false" aria-label="Padrão atual: Moderado. Alternar para Difícil.">
+                                <span id="fullscreen-pattern-option-moderado" class="rounded-md bg-amber-500 px-1.5 py-1 text-slate-950">Moderado</span>
+                                <span aria-hidden="true" class="px-1 text-amber-300">↔</span>
+                                <span id="fullscreen-pattern-option-dificil" class="px-1.5 py-1 text-slate-300">Difícil</span>
+                            </button>
+                        </div>
+                        <button id="fullscreen-camera-facing-btn" type="button" onclick="toggleFullscreenCameraFacing()" class="shrink-0 rounded-xl border border-cyan-400/50 bg-slate-950/90 px-3 py-2.5 text-[11px] font-black text-cyan-200 shadow-lg">
+                            Câmera frontal
+                        </button>
+                    </div>
+                    <div id="pose-status" class="absolute top-3 left-3 z-20 px-3 py-1.5 rounded-lg bg-slate-950/80 border border-slate-700 text-slate-300 text-[10px] font-black uppercase tracking-wider">
+                        Contagem automática: aguardando
+                    </div>
+
+                    <!-- Linha Guia Horizontal Ajustável (Neon) -->
+                    <div id="guide-line" class="absolute left-0 right-0 border-t-2 border-dashed border-cyan-400 pointer-events-none z-10 flex items-center justify-between px-3" style="top: 35%;">
+                        <span class="bg-cyan-950/85 text-cyan-300 border border-cyan-400/50 text-[10px] font-mono font-bold px-2 py-0.5 rounded -mt-5 shadow">
+                            LINHA DE REFERÊNCIA (<span id="guide-pct-label">35%</span>)
+                        </span>
+                        <span class="bg-cyan-950/85 text-cyan-300 border border-cyan-400/50 text-[10px] font-mono font-bold px-2 py-0.5 rounded -mt-5 shadow">
+                            AMPLITUDE / QUEIXO
+                        </span>
+                    </div>
+
+                    <!-- Indicador de Gravação Ativa (REC) -->
+                    <div id="hud-rec-badge" class="hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-red-600/90 backdrop-blur-sm text-white font-mono font-black text-xs tracking-wider flex items-center gap-1.5 shadow-lg animate-pulse">
+                        <span class="w-2 h-2 rounded-full bg-white"></span>
+                        <span>REC</span>
+                    </div>
+
+                    <!-- HUD Sobreposto no Vídeo: Cronômetro e Contador Gigantes -->
+                    <div id="camera-hud" class="absolute bottom-3 left-3 right-3 z-20 flex items-end justify-between gap-2 pointer-events-none">
+                        <!-- Cronômetro HUD -->
+                        <div class="bg-slate-950/75 backdrop-blur-md border border-white/15 rounded-xl px-3.5 py-2 shadow-xl">
+                            <span id="hud-status-label" class="block text-[10px] font-bold uppercase tracking-wider text-amber-400">Cronômetro</span>
+                            <span id="hud-timer-display" class="font-mono font-black text-3xl sm:text-4xl text-white tabular-nums leading-none">01:00:00</span>
+                        </div>
+
+                        <!-- Botão Interativo Rápido no HUD + Contador -->
+                        <div class="flex items-center gap-2 pointer-events-auto">
+                            <div class="bg-slate-950/75 backdrop-blur-md border border-white/15 rounded-xl px-3.5 py-2 text-right shadow-xl">
+                                <span id="hud-rep-label" class="block text-[10px] font-bold uppercase tracking-wider text-slate-300">Execução</span>
+                                <span id="hud-rep-display" class="font-mono font-black text-3xl sm:text-4xl text-emerald-400 tabular-nums leading-none">0</span>
+                            </div>
+                            <button onclick="incrementRep()" class="h-14 w-14 rounded-xl bg-blue-600/90 hover:bg-blue-500 active:scale-95 border border-blue-400/40 text-white font-black text-xl shadow-xl flex items-center justify-center" title="Adicionar +1 no vídeo">
+                                +1
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="camera-stage-controls" class="absolute bottom-3 left-3 right-3 z-30 grid grid-cols-3 gap-2">
+                        <button id="camera-start-btn" onclick="startTimer()" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow-lg">
+                            Iniciar
+                        </button>
+                        <button id="camera-pause-btn" onclick="pauseTimer()" class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-lg">
+                            Parar
+                        </button>
+                        <button id="camera-finish-btn" onclick="finalizeActivity()" class="rounded-xl bg-red-600 hover:bg-red-500 text-white font-black shadow-lg">
+                            Finalizar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controle Deslizante (Slider) da Linha Guia de Referência -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <label for="guide-line-slider" class="font-bold text-cyan-300 flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="8 8 12 4 16 8"/><polyline points="16 16 12 20 8 16"/></svg>
+                            <span>Altura da Linha Guia (Queixo / Amplitude)</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleGuideLineVisibility()" id="toggle-guide-btn" class="text-[11px] font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30 transition">
+                                Ocultar Linha
+                            </button>
+                        </div>
+                    </div>
+                    <input type="range" id="guide-line-slider" min="5" max="95" value="35" oninput="updateGuideLinePosition(this.value)" class="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg">
+                </div>
+
+                <!-- Player de Replay Instantâneo da Série -->
+                <div id="replay-container" class="hidden bg-slate-900/95 border-2 border-amber-500/40 rounded-2xl p-4 flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                            <h4 class="font-extrabold text-sm text-white">Replay da Última Execução</h4>
+                            <span id="replay-meta-badge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-400"></span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <a id="download-replay-btn" href="#" download="treino-taf-pmma.webm" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wide transition flex items-center gap-1.5 shadow">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                <span>Baixar Vídeo</span>
+                            </a>
+                            <button onclick="closeReplay()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition" title="Fechar Replay">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <video id="replay-video" controls playsinline class="w-full aspect-video bg-black rounded-xl border border-slate-800"></video>
+                    <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                        <h5 class="text-xs font-bold text-amber-300">Critério de contagem</h5>
+                        <p class="text-[10px] text-slate-500 mt-2">A repetição é contabilizada quando o ciclo completo é detectado. Desvios de execução não anulam a contagem.</p>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Revise o vídeo em câmera lenta para acompanhar a execução.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Histórico Local de Treinos -->
+        <section class="bg-pmma-card border border-pmma-border rounded-3xl p-5 sm:p-6 shadow-xl mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                    <h3 class="font-extrabold text-base sm:text-lg text-white">Histórico de Treinos</h3>
+                    <span id="history-count" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 tabular-nums">0</span>
+                </div>
+
+                <button id="clear-history-btn" onclick="confirmClearHistory()" class="text-xs font-semibold text-slate-400 hover:text-red-400 transition px-2.5 py-1.5 rounded-lg hover:bg-red-500/10 hidden">
+                    Limpar Tudo
+                </button>
+            </div>
+
+            <!-- Lista de Registros -->
+            <div id="history-list" class="flex flex-col gap-2.5"></div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé Informativo -->
+    <footer class="border-t border-pmma-border py-4 px-4 text-center text-xs text-slate-500">
+        <p>Ferramenta auxiliar de treinamento físico • Ajuste as metas conforme o edital vigente da PMMA.</p>
+    </footer>
+
+    <script>
+        // Definição dos 4 exercícios oficiais do TAF PMMA
+        const EXERCISES = {
+            barra: {
+                id: 'barra',
+                name: 'Barra Fixa / Estática',
+                desc: 'Execução máxima em 1 minuto (60s) ou isometria',
+                duration: 60,
+                defaultTarget: 6,
+                unit: 'reps',
+                step: 1,
+                btnLabel: '+1 REPETIÇÃO'
+            },
+            abdominal: {
+                id: 'abdominal',
+                name: 'Abdominal Remador',
+                desc: '1 minuto. Em posição: decúbito dorsal, corpo apoiado; mãos, costas, nádegas e calcanhares no solo; braços estendidos acima e atrás da cabeça, dorso das mãos no chão; pernas estendidas. Ao apito, flexionar joelhos, manter os pés no solo e sentar, levando os cotovelos estendidos até ou além dos joelhos por fora; retornar sem interrupção à posição inicial.',
+                duration: 60,
+                movementBeep: true,
+                defaultTarget: 35,
+                unit: 'reps',
+                step: 1,
+                btnLabel: '+1 REPETIÇÃO'
+            },
+            sugado: {
+                id: 'sugado',
+                name: 'Meio Sugado',
+                desc: '1 minuto. Em posição: em pé, pés juntos e braços ao lado do corpo. Ao apito, flexionar os joelhos, mantê-los próximos e apoiar as mãos no solo por fora das pernas; estender as pernas para trás até apoiar simultaneamente as pontas dos pés no solo, em apoio de frente, cotovelos estendidos e tronco alinhado, sem hiperextensão do quadril. Flexionar novamente os joelhos, mantendo-os próximos, apoiar as mãos por fora das pernas e retornar em pé.',
+                duration: 60,
+                movementBeep: true,
+                defaultTarget: 20,
+                unit: 'reps',
+                step: 1,
+                btnLabel: '+1 REPETIÇÃO'
+            },
+            corrida: {
+                id: 'corrida',
+                name: 'Corrida 2.400m',
+                desc: 'Teste aeróbico de 12 minutos (Pista oficial 400m)',
+                duration: 720,
+                defaultTarget: 2400,
+                unit: 'metros',
+                step: 400,
+                btnLabel: '+1 VOLTA (400m)'
+            }
+        };
+
+        const STORAGE_KEYS = {
+            TARGETS: 'taf_pmma_targets_v1',
+            HISTORY: 'taf_pmma_history_v1',
+            SOUND: 'taf_pmma_sound_v1',
+            TAF_DATE: 'taf_pmma_exam_date_v1',
+            EXECUTION_PATTERN: 'taf_pmma_execution_pattern_v1',
+            THEME: 'taf_pmma_theme_v1'
+        };
+
+        const EXECUTION_PATTERNS = {
+            moderado: {
+                name: 'Moderado',
+                tolerance: 50,
+                stableFrames: 2,
+                cooldownMs: 300,
+                barra: { contracao: 140, extensao: 145 },
+                abdominal: { subida: 60, deitado: 60 },
+                sugado: { agachado: 150, em_pe: 150 }
+            },
+            dificil: {
+                name: 'Difícil',
+                tolerance: 45,
+                maxAngleDeviationDegrees: 25,
+                strictCriteria: true,
+                stableFrames: 3,
+                cooldownMs: 400,
+                barra: { contracao: 130, extensao: 150 },
+                abdominal: { subida: 48, deitado: 62 },
+                sugado: { agachado: 140, em_pe: 160 },
+                standards: {
+                    barra: {
+                        contracao: { movement: 90 },
+                        extensao: { movement: 180 }
+                    },
+                    abdominal: {
+                        subida: { torso: 0 },
+                        deitado: { torso: 90 }
+                    },
+                    sugado: {
+                        em_pe: { torso: 0, knee: 180 },
+                        agachado: { knee: 90 },
+                        apoio_de_frente: { torso: 90, knee: 180 },
+                        agachado_retorno: { knee: 90 }
+                    }
+                }
+            }
+        };
+
+        const ABDOMINAL_MIN_EXCURSION_DEGREES = 12;
+        const EXECUTION_ANGLE_RANGE_DEGREES = 180;
+
+        let state = {
+            activeId: 'barra',
+            targets: {},
+            executionPattern: 'moderado',
+            soundEnabled: true,
+            theme: 'dark',
+            tafDate: null,
+            isRunning: false,
+            isPreparing: false,
+            isFinalized: false,
+            prepRemaining: 5,
+            timeRemaining: 60,
+            timerInterval: null,
+            timerElapsedMs: 0,
+            timerStartedAt: null,
+            nextExerciseBeepMs: null,
+            nextMinuteBeepMs: 60000,
+            lastAnnouncedSecond: null,
+            count: 0,
+            laps: 0,
+            history: []
+        };
+
+        // Estado do Módulo de Câmera e Gravação
+        let cameraState = {
+            isOpen: false,
+            stream: null,
+            facingMode: 'user', // 'user' (frontal) ou 'environment' (traseira)
+            isMirrored: true,
+            guideVisible: true,
+            selectedDeviceId: null,
+            mediaRecorder: null,
+            recordedChunks: [],
+            isRecording: false,
+            replayUrl: null,
+            fullscreenFallback: false,
+            pose: null,
+            poseFrameId: null,
+            poseFrameUsesVideoCallback: false,
+            poseWatchdogId: null,
+            poseReady: false,
+            poseRetryCount: 0,
+            poseTrack: null,
+            movementPhase: null,
+            stablePhase: null,
+            stableFrames: 0,
+            qualifiedMovementPhases: {},
+            qualifiedCycleArmed: false,
+            abdominalExtreme: null,
+            lastValidPoseAt: 0,
+            lastCountAt: 0
+        };
+
+        // Wake Lock API: mantém a tela do dispositivo ligada durante o treino
+        let wakeLock = null;
+        let audioCtx = null;
+
+        function initApp() {
+            loadPersistedData();
+            renderTafCountdown();
+            selectExercise('barra', false);
+            updateExecutionPatternUI();
+            updateThemeUI();
+            renderHistory();
+            updateSoundUI();
+            document.addEventListener('fullscreenchange', syncCameraFullscreenUI);
+            document.addEventListener('webkitfullscreenchange', syncCameraFullscreenUI);
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && cameraState.fullscreenFallback) {
+                    cameraState.fullscreenFallback = false;
+                    document.getElementById('camera-stage').classList.remove('camera-fullscreen-mode');
+                    syncCameraFullscreenUI();
+                }
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+
+        function loadPersistedData() {
+            try {
+                const savedTargets = JSON.parse(localStorage.getItem(STORAGE_KEYS.TARGETS) || '{}');
+                Object.keys(EXERCISES).forEach(key => {
+                    state.targets[key] = savedTargets[key] || EXERCISES[key].defaultTarget;
+                });
+
+                const savedHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
+                state.history = Array.isArray(savedHistory) ? savedHistory : [];
+
+                const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND);
+                if (savedSound !== null) {
+                    state.soundEnabled = savedSound === 'true';
+                }
+
+                const savedDate = localStorage.getItem(STORAGE_KEYS.TAF_DATE);
+                if (savedDate) {
+                    state.tafDate = savedDate;
+                    const dateInput = document.getElementById('taf-date-input');
+                    if (dateInput) dateInput.value = savedDate;
+                }
+
+                const savedPattern = localStorage.getItem(STORAGE_KEYS.EXECUTION_PATTERN);
+                if (savedPattern === 'medio') {
+                    state.executionPattern = 'moderado';
+                } else if (savedPattern && EXECUTION_PATTERNS[savedPattern]) {
+                    state.executionPattern = savedPattern;
+                }
+                if (savedPattern && savedPattern !== state.executionPattern) {
+                    localStorage.setItem(STORAGE_KEYS.EXECUTION_PATTERN, state.executionPattern);
+                }
+
+                const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+                if (savedTheme === 'light' || savedTheme === 'dark') {
+                    state.theme = savedTheme;
+                }
+            } catch (e) {
+                Object.keys(EXERCISES).forEach(key => {
+                    state.targets[key] = EXERCISES[key].defaultTarget;
+                });
+            }
+        }
+
+        // Contagem regressiva até o dia do TAF
+        function toggleTafDateInput() {
+            const input = document.getElementById('taf-date-input');
+            const btn = document.getElementById('taf-date-btn');
+            input.classList.remove('hidden');
+            btn.classList.add('hidden');
+            input.focus();
+            if (input.showPicker) {
+                try { input.showPicker(); } catch (e) {}
+            }
+        }
+
+        function hideTafDateInput() {
+            const input = document.getElementById('taf-date-input');
+            const btn = document.getElementById('taf-date-btn');
+            input.classList.add('hidden');
+            btn.classList.remove('hidden');
+        }
+
+        function saveTafDate(dateVal) {
+            if (!dateVal) {
+                state.tafDate = null;
+                localStorage.removeItem(STORAGE_KEYS.TAF_DATE);
+            } else {
+                state.tafDate = dateVal;
+                localStorage.setItem(STORAGE_KEYS.TAF_DATE, dateVal);
+                showToast('Data do TAF PMMA atualizada!', 'success');
+            }
+            hideTafDateInput();
+            renderTafCountdown();
+        }
+
+        function renderTafCountdown() {
+            const display = document.getElementById('taf-countdown-display');
+            const btnText = document.getElementById('taf-date-btn-text');
+            if (!display) return;
+
+            if (!state.tafDate) {
+                display.innerHTML = `
+                    <span class="text-xs font-bold text-slate-300 block truncate">Data do TAF não definida</span>
+                    <span class="text-[11px] text-slate-500 block truncate">Configure o dia da prova para contagem regressiva</span>
+                `;
+                if (btnText) btnText.textContent = 'Definir Data';
+                return;
+            }
+
+            const [year, month, day] = state.tafDate.split('-').map(Number);
+            const targetDate = new Date(year, month - 1, day);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const diffTime = targetDate.getTime() - today.getTime();
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            const formattedDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+
+            if (btnText) btnText.textContent = 'Alterar';
+
+            if (diffDays > 1) {
+                display.innerHTML = `
+                    <span class="text-xs sm:text-sm font-black text-amber-400 tracking-wide block truncate">FALTAM ${diffDays} DIAS PARA O TAF PMMA</span>
+                    <span class="text-[11px] text-slate-400 block truncate">Prova agendada para ${formattedDate}</span>
+                `;
+            } else if (diffDays === 1) {
+                display.innerHTML = `
+                    <span class="text-xs sm:text-sm font-black text-amber-400 tracking-wide block truncate">FALTA 1 DIA PARA O TAF PMMA!</span>
+                    <span class="text-[11px] text-slate-400 block truncate">Amanhã (${formattedDate}) • Foco e descanso</span>
+                `;
+            } else if (diffDays === 0) {
+                display.innerHTML = `
+                    <span class="text-xs sm:text-sm font-black text-emerald-400 tracking-wide block truncate">HOJE É O DIA DO TAF PMMA!</span>
+                    <span class="text-[11px] text-emerald-300/80 block truncate">${formattedDate} • Boa prova, guerreiro(a)!</span>
+                `;
+            } else {
+                display.innerHTML = `
+                    <span class="text-xs font-bold text-slate-300 block truncate">TAF realizado há ${Math.abs(diffDays)} ${Math.abs(diffDays) === 1 ? 'dia' : 'dias'}</span>
+                    <span class="text-[11px] text-slate-500 block truncate">Data registrada: ${formattedDate}</span>
+                `;
+            }
+        }
+
+        // Sintetizador de Áudio (Web Audio API) & Síntese de Voz (Web Speech API)
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        audioCtx = new AudioContextClass();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {}
+        }
+
+        function speakCommand(text) {
+            if (!state.soundEnabled) return;
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'pt-BR';
+                    utterance.rate = 1.05;
+                    utterance.pitch = 1.0;
+                    utterance.volume = 1.0;
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch (e) {}
+        }
+
+        function playBeep(type = 'tick') {
+            if (!state.soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'start') {
+                    // Bip alto e potente de largada no início da execução
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const gainNode = audioCtx.createGain();
+
+                    osc1.type = 'square';
+                    osc2.type = 'triangle';
+                    osc1.frequency.setValueAtTime(1100, now);
+                    osc2.frequency.setValueAtTime(550, now);
+
+                    gainNode.gain.setValueAtTime(0.9, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+                    osc1.connect(gainNode);
+                    osc2.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc1.stop(now + 0.55);
+                    osc2.stop(now + 0.55);
+                    return;
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'prep') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(660, now);
+                    gain.gain.setValueAtTime(0.45, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'warning') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.65, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'urgent') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(1050, now);
+                    gain.gain.setValueAtTime(0.75, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } else if (type === 'long') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(980, now);
+                    gain.gain.setValueAtTime(0.85, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+                    osc.start(now);
+                    osc.stop(now + 0.75);
+                } else if (type === 'minute') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(740, now);
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'movement') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.7, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'goal') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(784, now);
+                    osc.frequency.setValueAtTime(1046.5, now + 0.1);
+                    gain.gain.setValueAtTime(0.5, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+                    osc.start(now);
+                    osc.stop(now + 0.32);
+                } else {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                }
+            } catch (e) {}
+        }
+
+        function toggleTheme() {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem(STORAGE_KEYS.THEME, state.theme);
+            updateThemeUI();
+        }
+
+        function updateThemeUI() {
+            const isLight = state.theme === 'light';
+            const root = document.documentElement;
+            const button = document.getElementById('theme-toggle-btn');
+            const lightIcon = document.getElementById('theme-light-icon');
+            const darkIcon = document.getElementById('theme-dark-icon');
+            const themeColor = document.querySelector('meta[name="theme-color"]');
+
+            if (isLight) {
+                root.classList.add('light-theme');
+                root.classList.remove('dark');
+            } else {
+                root.classList.remove('light-theme');
+                root.classList.add('dark');
+            }
+
+            if (button) {
+                const label = isLight ? 'Ativar modo escuro' : 'Ativar modo claro';
+                button.setAttribute('aria-label', label);
+                button.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+                button.title = label;
+            }
+            if (lightIcon) lightIcon.classList.toggle('hidden', isLight);
+            if (darkIcon) darkIcon.classList.toggle('hidden', !isLight);
+            if (themeColor) themeColor.content = isLight ? '#F1F5F9' : '#090D16';
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            localStorage.setItem(STORAGE_KEYS.SOUND, state.soundEnabled);
+            updateSoundUI();
+            if (state.soundEnabled) {
+                initAudio();
+                playBeep('tick');
+                showToast('Alertas sonoros e voz ativados', 'info');
+            } else {
+                try {
+                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                } catch (e) {}
+                showToast('Alertas sonoros silenciados', 'warning');
+            }
+        }
+
+        function updateSoundUI() {
+            const onIcon = document.getElementById('sound-on-icon');
+            const offIcon = document.getElementById('sound-off-icon');
+            const label = document.getElementById('sound-label');
+            const btn = document.getElementById('sound-toggle-btn');
+
+            if (state.soundEnabled) {
+                onIcon.classList.remove('hidden');
+                offIcon.classList.add('hidden');
+                label.textContent = 'Som ON';
+                btn.classList.add('text-amber-400');
+                btn.classList.remove('text-slate-500');
+            } else {
+                onIcon.classList.add('hidden');
+                offIcon.classList.remove('hidden');
+                label.textContent = 'Mudo';
+                btn.classList.remove('text-amber-400');
+                btn.classList.add('text-slate-500');
+            }
+        }
+
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && !wakeLock) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                }
+            } catch (e) {}
+        }
+
+        function releaseWakeLock() {
+            try {
+                if (wakeLock) {
+                    wakeLock.release();
+                    wakeLock = null;
+                }
+            } catch (e) {}
+        }
+
+        // Seleção de Exercício
+        function selectExercise(id, confirmIfRunning = true) {
+            if (confirmIfRunning && (state.isRunning || state.isPreparing)) {
+                pauseTimer();
+            }
+
+            state.activeId = id;
+            const ex = EXERCISES[id];
+
+            document.querySelectorAll('.exercise-tab').forEach(tab => {
+                tab.className = 'exercise-tab flex flex-col items-start p-3.5 rounded-2xl border border-slate-800 bg-slate-900/60 hover:bg-slate-800/80 transition-all text-left relative overflow-hidden';
+            });
+            const activeTab = document.getElementById(`tab-${id}`);
+            if (activeTab) {
+                activeTab.className = 'exercise-tab flex flex-col items-start p-3.5 rounded-2xl border-2 border-amber-500 bg-amber-500/10 shadow-lg shadow-amber-500/10 transition-all text-left relative overflow-hidden';
+            }
+
+            document.getElementById('active-exercise-title').textContent = ex.name;
+            document.getElementById('active-exercise-desc').textContent = ex.desc;
+            document.getElementById('target-input').value = state.targets[id];
+            document.getElementById('target-unit').textContent = ex.unit;
+            document.getElementById('main-rep-btn-text').textContent = ex.btnLabel;
+            document.getElementById('counter-label').textContent =
+                id === 'corrida' ? 'Distância Acumulada' : 'Repetições Concluídas';
+
+            const extraMetersBar = document.getElementById('extra-meters-bar');
+            if (id === 'corrida') {
+                extraMetersBar.classList.remove('hidden');
+            } else {
+                extraMetersBar.classList.add('hidden');
+            }
+
+            state.isRunning = false;
+            state.isPreparing = false;
+            state.isFinalized = false;
+            state.prepRemaining = 5;
+            state.timeRemaining = ex.duration;
+            state.timerElapsedMs = 0;
+            state.timerStartedAt = null;
+            state.count = 0;
+            state.laps = 0;
+            document.getElementById('prep-banner').classList.add('hidden');
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+            cameraState.lastCountAt = 0;
+
+            updateStatusBadge('Pronto', 'neutral');
+            updateControlsUI();
+            updateTimerUI();
+            updateCounterUI();
+            updateFullscreenCameraControls();
+            updateExecutionPatternUI();
+        }
+
+        function updateTarget(val) {
+            const num = parseInt(val, 10);
+            if (!isNaN(num) && num > 0) {
+                state.targets[state.activeId] = num;
+                try {
+                    localStorage.setItem(STORAGE_KEYS.TARGETS, JSON.stringify(state.targets));
+                } catch (e) {}
+                updateCounterUI();
+            }
+        }
+
+        // Controle do Cronômetro
+        function startTimer() {
+            if (state.isRunning || state.isPreparing) return;
+            initAudio();
+            requestWakeLock();
+
+            const ex = EXERCISES[state.activeId];
+            if (state.isFinalized || state.timeRemaining <= 0) {
+                state.isFinalized = false;
+                state.timeRemaining = ex.duration;
+                state.timerElapsedMs = 0;
+                state.count = 0;
+                state.laps = 0;
+                updateCounterUI();
+            }
+
+            const usePrep = document.getElementById('prep-checkbox').checked;
+            const isFreshStart = state.timeRemaining === ex.duration;
+
+            if (usePrep && isFreshStart) {
+                state.isPreparing = true;
+                state.prepRemaining = 5;
+                document.getElementById('prep-banner').classList.remove('hidden');
+                updateStatusBadge('Em Posição (5s)', 'warning');
+                updateControlsUI();
+                updateTimerUI();
+
+                speakCommand('Em posição');
+                playBeep('prep');
+
+                state.timerInterval = setInterval(() => {
+                    state.prepRemaining -= 1;
+                    if (state.prepRemaining > 0) {
+                        playBeep('prep');
+                        updateTimerUI();
+                    } else {
+                        clearInterval(state.timerInterval);
+                        state.isPreparing = false;
+                        document.getElementById('prep-banner').classList.add('hidden');
+                        beginOfficialCountdown();
+                    }
+                }, 1000);
+            } else {
+                beginOfficialCountdown();
+            }
+        }
+
+        // Inicia o tempo oficial de execução com bip alto de largada
+        function beginOfficialCountdown() {
+            state.isRunning = true;
+            cameraState.poseTrack = null;
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+            cameraState.lastCountAt = 0;
+            playBeep('start'); // Bip longo, alto e nítido de largada (~1100Hz)
+            updateStatusBadge('Em Execução', 'active');
+            updateControlsUI();
+            updateTimerUI();
+            state.timerStartedAt = performance.now();
+            const ex = EXERCISES[state.activeId];
+            const target = Math.max(1, parseInt(state.targets[ex.id], 10) || ex.defaultTarget);
+            const beepIntervalMs = ex.movementBeep ? (ex.duration * 1000) / target : null;
+            state.nextExerciseBeepMs = beepIntervalMs
+                ? (Math.floor(state.timerElapsedMs / beepIntervalMs) + 1) * beepIntervalMs
+                : null;
+            state.nextMinuteBeepMs = (Math.floor(state.timerElapsedMs / 60000) + 1) * 60000;
+            state.lastAnnouncedSecond = Math.ceil(state.timeRemaining);
+
+            // Inicia gravação automática se a câmera estiver aberta e a opção marcada
+            const autoRec = document.getElementById('auto-record-checkbox')?.checked;
+            if (cameraState.isOpen && autoRec && !cameraState.isRecording) {
+                startVideoRecording();
+            }
+
+            state.timerInterval = setInterval(() => {
+                const now = performance.now();
+                const elapsedMs = state.timerElapsedMs + now - state.timerStartedAt;
+                const totalDurationMs = ex.duration * 1000;
+                state.timeRemaining = Math.max(0, (totalDurationMs - elapsedMs) / 1000);
+
+                if (state.nextExerciseBeepMs !== null && elapsedMs >= state.nextExerciseBeepMs) {
+                    playBeep('movement');
+                    do {
+                        state.nextExerciseBeepMs += beepIntervalMs;
+                    } while (state.nextExerciseBeepMs <= elapsedMs);
+                }
+
+                if (state.timeRemaining > 0) {
+                    const remainingSecond = Math.ceil(state.timeRemaining);
+                    if (remainingSecond !== state.lastAnnouncedSecond) {
+                        state.lastAnnouncedSecond = remainingSecond;
+                        if (!ex.movementBeep && remainingSecond <= 3) {
+                            playBeep('urgent');
+                        } else if (!ex.movementBeep && remainingSecond <= 10) {
+                            playBeep('warning');
+                        }
+                    }
+                    if (state.activeId === 'corrida' && elapsedMs >= state.nextMinuteBeepMs) {
+                        playBeep('minute');
+                        do {
+                            state.nextMinuteBeepMs += 60000;
+                        } while (state.nextMinuteBeepMs <= elapsedMs);
+                    }
+                    updateTimerUI();
+                    if (state.activeId === 'corrida') updateCounterUI();
+                } else {
+                    state.timerElapsedMs = totalDurationMs;
+                    state.timerStartedAt = null;
+                    finishTimer();
+                }
+            }, 10);
+        }
+
+        function syncTimerProgress() {
+            if (!state.isRunning || state.timerStartedAt === null) return;
+
+            const ex = EXERCISES[state.activeId];
+            state.timerElapsedMs = Math.min(
+                ex.duration * 1000,
+                state.timerElapsedMs + performance.now() - state.timerStartedAt
+            );
+            state.timerStartedAt = null;
+            state.timeRemaining = Math.max(0, ex.duration - state.timerElapsedMs / 1000);
+        }
+
+        function pauseTimer() {
+            clearInterval(state.timerInterval);
+            syncTimerProgress();
+            releaseWakeLock();
+            if (cameraState.isRecording) {
+                stopVideoRecording();
+            }
+            try {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            } catch (e) {}
+            state.isRunning = false;
+            state.isPreparing = false;
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+            document.getElementById('prep-banner').classList.add('hidden');
+            updateStatusBadge('Pausado', 'warning');
+            updateControlsUI();
+            updateTimerUI();
+        }
+
+        function resetTimer() {
+            clearInterval(state.timerInterval);
+            state.timerStartedAt = null;
+            releaseWakeLock();
+            if (cameraState.isRecording) {
+                stopVideoRecording();
+            }
+            try {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            } catch (e) {}
+            state.isRunning = false;
+            state.isPreparing = false;
+            state.isFinalized = false;
+            state.prepRemaining = 5;
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+            cameraState.lastCountAt = 0;
+            document.getElementById('prep-banner').classList.add('hidden');
+
+            const ex = EXERCISES[state.activeId];
+            state.timeRemaining = ex.duration;
+            state.timerElapsedMs = 0;
+            state.count = 0;
+            state.laps = 0;
+
+            updateStatusBadge('Pronto', 'neutral');
+            updateControlsUI();
+            updateTimerUI();
+            updateCounterUI();
+        }
+
+        function finishTimer() {
+            clearInterval(state.timerInterval);
+            releaseWakeLock();
+            if (cameraState.isRecording) {
+                stopVideoRecording();
+            }
+            state.isRunning = false;
+            state.isPreparing = false;
+            state.isFinalized = true;
+            state.timeRemaining = 0;
+            state.timerElapsedMs = EXERCISES[state.activeId].duration * 1000;
+            state.timerStartedAt = null;
+            playBeep('long'); // Apito longo de encerramento ao chegar em 00:00
+
+            const target = state.targets[state.activeId];
+            const passed = state.count >= target;
+
+            updateStatusBadge(passed ? 'Meta Atingida!' : 'Tempo Esgotado', passed ? 'success' : 'danger');
+            updateControlsUI();
+            updateTimerUI();
+            updateCounterUI();
+
+            showToast(
+                passed 
+                    ? `Excelente! Meta atingida: ${state.count} ${EXERCISES[state.activeId].unit}!` 
+                    : `Tempo encerrado! Resultado: ${state.count} ${EXERCISES[state.activeId].unit}.`,
+                passed ? 'success' : 'info'
+            );
+        }
+
+        function finalizeActivity() {
+            clearInterval(state.timerInterval);
+            syncTimerProgress();
+            releaseWakeLock();
+            if (cameraState.isRecording) stopVideoRecording();
+            state.isRunning = false;
+            state.isPreparing = false;
+            state.isFinalized = true;
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+            document.getElementById('prep-banner').classList.add('hidden');
+            updateStatusBadge('Atividade Finalizada', 'success');
+            updateControlsUI();
+            updateTimerUI();
+            updateCounterUI();
+            showToast(`Atividade finalizada: ${state.count} ${EXERCISES[state.activeId].unit}.`, 'success');
+        }
+
+        function updateControlsUI() {
+            const startBtn = document.getElementById('start-btn');
+            const pauseBtn = document.getElementById('pause-btn');
+            const startBtnText = document.getElementById('start-btn-text');
+            const cameraStartBtn = document.getElementById('camera-start-btn');
+            const cameraPauseBtn = document.getElementById('camera-pause-btn');
+            const cameraFinishBtn = document.getElementById('camera-finish-btn');
+            const ex = EXERCISES[state.activeId];
+
+            if (state.isRunning || state.isPreparing) {
+                startBtn.classList.add('hidden');
+                pauseBtn.classList.remove('hidden');
+                cameraStartBtn.classList.add('hidden');
+                cameraPauseBtn.classList.remove('hidden');
+                cameraFinishBtn.classList.remove('hidden');
+            } else {
+                pauseBtn.classList.add('hidden');
+                startBtn.classList.remove('hidden');
+                startBtnText.textContent = state.isFinalized
+                    ? 'Reiniciar'
+                    : ((state.timeRemaining < ex.duration && state.timeRemaining > 0) ? 'Continuar' : 'Iniciar');
+                cameraPauseBtn.classList.add('hidden');
+                cameraStartBtn.classList.remove('hidden');
+                cameraStartBtn.textContent = state.isFinalized || state.timeRemaining <= 0
+                    ? 'Reiniciar'
+                    : (state.timeRemaining < ex.duration ? 'Continuar' : 'Iniciar');
+                const hasActivity = !state.isFinalized && (state.timeRemaining < ex.duration || state.count > 0);
+                cameraFinishBtn.classList.toggle('hidden', !hasActivity || state.timeRemaining <= 0);
+            }
+        }
+
+        function updateStatusBadge(text, variant) {
+            const badge = document.getElementById('status-badge');
+            const variants = {
+                neutral: 'bg-slate-800 text-slate-300',
+                warning: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
+                active: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
+                success: 'bg-emerald-500 text-slate-950 font-black',
+                danger: 'bg-red-500/20 text-red-300 border border-red-500/40'
+            };
+            badge.textContent = text;
+            badge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${variants[variant] || variants.neutral}`;
+        }
+
+        function formatTime(seconds, roundUp = false) {
+            const centiseconds = Math.max(0, roundUp
+                ? Math.ceil(seconds * 100)
+                : Math.floor(seconds * 100));
+            const mins = Math.floor(centiseconds / 6000);
+            const secs = Math.floor(centiseconds / 100) % 60;
+            const fraction = centiseconds % 100;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(fraction).padStart(2, '0')}`;
+        }
+
+        function updateTimerUI() {
+            const display = document.getElementById('timer-display');
+            const hudDisplay = document.getElementById('hud-timer-display');
+            const hudStatus = document.getElementById('hud-status-label');
+            const progressBar = document.getElementById('progress-bar');
+            const elapsedLabel = document.getElementById('elapsed-label');
+            const ex = EXERCISES[state.activeId];
+
+            if (state.isPreparing) {
+                const prepStr = `00:0${state.prepRemaining}`;
+                display.textContent = prepStr;
+                display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-amber-400 select-none tabular-nums animate-pulse';
+                if (hudDisplay) {
+                    hudDisplay.textContent = prepStr;
+                    hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-amber-400 tabular-nums leading-none animate-pulse';
+                    hudStatus.textContent = 'EM POSIÇÃO!';
+                }
+                progressBar.style.width = `${(state.prepRemaining / 5) * 100}%`;
+                progressBar.className = 'h-full bg-amber-400 rounded-full transition-all duration-200';
+                return;
+            }
+
+            const formatted = formatTime(state.timeRemaining, true);
+            display.textContent = formatted;
+            if (hudDisplay) {
+                hudDisplay.textContent = formatted;
+                hudStatus.textContent = state.isRunning ? 'Executando' : 'Cronômetro';
+            }
+
+            // Destaca o cronômetro em vermelho nos últimos 10 segundos
+            if (state.isRunning && state.timeRemaining <= 10 && state.timeRemaining > 0) {
+                display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-red-500 select-none tabular-nums';
+                if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-red-500 tabular-nums leading-none';
+                progressBar.className = 'h-full bg-red-500 rounded-full transition-all duration-200';
+            } else if (state.timeRemaining === 0) {
+                display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-slate-400 select-none tabular-nums';
+                if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-slate-400 tabular-nums leading-none';
+                progressBar.className = 'h-full bg-slate-600 rounded-full transition-all duration-200';
+            } else {
+                display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-white select-none tabular-nums';
+                if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-white tabular-nums leading-none';
+                progressBar.className = 'h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-200';
+            }
+
+            const pct = (state.timeRemaining / ex.duration) * 100;
+            progressBar.style.width = `${pct}%`;
+
+            const elapsed = ex.duration - state.timeRemaining;
+            elapsedLabel.textContent = `Decorrido: ${formatTime(elapsed)}`;
+        }
+
+        // Incrementa Repetições ou Volta (400m)
+        function incrementRep() {
+            const ex = EXERCISES[state.activeId];
+            const prevCount = state.count;
+            const target = state.targets[state.activeId];
+
+            if (state.activeId === 'corrida') {
+                state.laps += 1;
+                state.count += ex.step;
+            } else {
+                state.count += ex.step;
+            }
+
+            if (prevCount < target && state.count >= target) {
+                playBeep('goal');
+                showToast(`Meta de ${target} ${ex.unit} atingida!`, 'success');
+            } else {
+                playBeep('tick');
+            }
+
+            updateCounterUI();
+            updateControlsUI();
+        }
+
+        function decrementRep() {
+            if (state.count <= 0) return;
+            const ex = EXERCISES[state.activeId];
+
+            if (state.activeId === 'corrida') {
+                state.count = state.count >= ex.step
+                    ? state.count - ex.step
+                    : Math.max(0, state.count - 50);
+            } else {
+                state.count = Math.max(0, state.count - 1);
+            }
+
+            playBeep('tick');
+            updateCounterUI();
+            updateControlsUI();
+        }
+
+        function addExtraMeters(meters) {
+            if (state.activeId !== 'corrida' || meters <= 0) return;
+            const prevCount = state.count;
+            const target = state.targets.corrida;
+            state.count += meters;
+
+            if (prevCount < target && state.count >= target) {
+                playBeep('goal');
+                showToast(`Meta de ${target}m atingida!`, 'success');
+            } else {
+                playBeep('tick');
+            }
+            updateCounterUI();
+            updateControlsUI();
+        }
+
+        function applyCustomMeters() {
+            const input = document.getElementById('custom-meters-input');
+            const val = parseInt(input.value, 10);
+            if (!isNaN(val) && val > 0) {
+                addExtraMeters(val);
+                input.value = '';
+            } else {
+                showToast('Informe um valor válido em metros', 'warning');
+            }
+        }
+
+        function calculatePaceString(meters, elapsedSeconds) {
+            if (meters <= 0 || elapsedSeconds <= 0) return '--:-- /km';
+            const km = meters / 1000;
+            const secPerKm = elapsedSeconds / km;
+            if (secPerKm > 3600) return '--:-- /km';
+            const mins = Math.floor(secPerKm / 60);
+            const secs = Math.round(secPerKm % 60);
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} /km`;
+        }
+
+        function updateCounterUI() {
+            const ex = EXERCISES[state.activeId];
+            const target = state.targets[state.activeId];
+            const countEl = document.getElementById('rep-count');
+            const hudRepEl = document.getElementById('hud-rep-display');
+            const hudRepLabel = document.getElementById('hud-rep-label');
+            const subtextEl = document.getElementById('rep-subtext');
+            const extraLabel = document.getElementById('extra-metric-label');
+            const extraValue = document.getElementById('extra-metric-value');
+            const goalIcon = document.getElementById('goal-status-icon');
+            const counterPanel = document.getElementById('counter-panel');
+
+            const reached = state.count >= target;
+
+            if (state.activeId === 'corrida') {
+                state.laps = Math.floor(state.count / ex.step);
+                countEl.textContent = `${state.count}m`;
+                if (hudRepEl) {
+                    hudRepEl.textContent = `${state.count}m`;
+                    hudRepLabel.textContent = `${state.laps} ${state.laps === 1 ? 'volta' : 'voltas'}`;
+                }
+                subtextEl.textContent = `(${state.laps} ${state.laps === 1 ? 'volta' : 'voltas'} • meta ${target}m)`;
+                
+                extraLabel.textContent = 'Pace Médio';
+                const elapsed = ex.duration - state.timeRemaining;
+                extraValue.textContent = calculatePaceString(state.count, elapsed);
+            } else {
+                countEl.textContent = state.count;
+                if (hudRepEl) {
+                    hudRepEl.textContent = state.count;
+                    hudRepLabel.textContent = `Meta: ${target}`;
+                }
+                subtextEl.textContent = `/ ${target} meta`;
+                extraLabel.textContent = 'Status da Meta';
+                if (reached) {
+                    const extra = state.count - target;
+                    extraValue.textContent = extra > 0 ? `Meta +${extra}!` : 'Meta Atingida!';
+                } else {
+                    extraValue.textContent = `Faltam ${target - state.count}`;
+                }
+            }
+
+            // Destaca o painel em verde quando a meta editável é atingida
+            if (reached) {
+                goalIcon.className = 'w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition-colors';
+                counterPanel.className = 'bg-emerald-950/25 border border-emerald-500/40 rounded-2xl p-4 transition-colors duration-300';
+                extraValue.className = 'font-mono font-bold text-sm text-emerald-400 tabular-nums';
+            } else {
+                goalIcon.className = 'w-8 h-8 rounded-xl bg-slate-800 text-slate-500 flex items-center justify-center transition-colors';
+                counterPanel.className = 'bg-slate-900/90 border border-slate-800 rounded-2xl p-4 transition-colors duration-300';
+                extraValue.className = 'font-mono font-bold text-sm text-slate-300 tabular-nums';
+            }
+        }
+
+        // Histórico Local
+        function saveResult() {
+            const ex = EXERCISES[state.activeId];
+            const target = state.targets[state.activeId];
+            const elapsed = ex.duration - state.timeRemaining;
+
+            if (state.count === 0 && elapsed === 0) {
+                showToast('Inicie o treino ou registre repetições antes de salvar.', 'warning');
+                return;
+            }
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            const entry = {
+                id: Date.now(),
+                exerciseId: ex.id,
+                exerciseName: ex.name,
+                result: state.count,
+                unit: ex.unit,
+                target: target,
+                passed: state.count >= target,
+                elapsedText: formatTime(elapsed),
+                pace: ex.id === 'corrida' ? calculatePaceString(state.count, elapsed) : null,
+                timestamp: `${dateStr} às ${timeStr}`
+            };
+
+            state.history.unshift(entry);
+            try {
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+            } catch (e) {}
+
+            renderHistory();
+            playBeep('goal');
+            showToast('Treino salvo no histórico com sucesso!', 'success');
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            const countBadge = document.getElementById('history-count');
+            const clearBtn = document.getElementById('clear-history-btn');
+
+            countBadge.textContent = state.history.length;
+
+            if (state.history.length === 0) {
+                clearBtn.classList.add('hidden');
+                list.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-2xl bg-slate-900/50 border border-dashed border-slate-800">
+                        <p class="text-sm font-medium text-slate-400">Nenhum treino registrado ainda.</p>
+                        <p class="text-xs text-slate-500 mt-1">Conclua uma série acima e clique em "Salvar Treino no Histórico".</p>
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            list.innerHTML = state.history.map(item => `
+                <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/80 border ${item.passed ? 'border-emerald-500/30' : 'border-slate-800'}">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-sm text-white truncate">${item.exerciseName}</span>
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
+                                ${item.passed ? 'Aprovado' : 'Em Evolução'}
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                            <span>${item.timestamp}</span>
+                            <span>•</span>
+                            <span class="font-mono">Tempo: ${item.elapsedText}</span>
+                            ${item.pace ? `<span>•</span><span class="font-mono text-amber-400">${item.pace}</span>` : ''}
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="text-right">
+                            <span class="font-mono font-black text-lg ${item.passed ? 'text-emerald-400' : 'text-white'} tabular-nums">
+                                ${item.result}${item.unit === 'metros' ? 'm' : ''}
+                            </span>
+                            <span class="block text-[10px] text-slate-400 font-mono">Meta: ${item.target}${item.unit === 'metros' ? 'm' : ''}</span>
+                        </div>
+                        <button onclick="deleteHistoryItem(${item.id})" class="p-2 rounded-xl text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition" title="Excluir registro">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function deleteHistoryItem(id) {
+            state.history = state.history.filter(item => item.id !== id);
+            try {
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+            } catch (e) {}
+            renderHistory();
+            showToast('Registro removido', 'info');
+        }
+
+        function confirmClearHistory() {
+            const modal = document.getElementById('confirm-modal');
+            const title = document.getElementById('confirm-title');
+            const msg = document.getElementById('confirm-message');
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            title.textContent = 'Limpar Histórico';
+            msg.textContent = 'Deseja apagar todos os registros de treino salvos neste dispositivo? Essa ação não pode ser desfeita.';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            cancelBtn.onclick = close;
+            okBtn.onclick = () => {
+                state.history = [];
+                localStorage.removeItem(STORAGE_KEYS.HISTORY);
+                renderHistory();
+                close();
+                showToast('Histórico limpo com sucesso', 'info');
+            };
+        }
+
+        // =========================================================================
+        // MÓDULO DE CÂMERA DE CONFERÊNCIA (POSTURA, LINHA GUIA & REPLAY)
+        // =========================================================================
+
+        function pointVisible(landmarks, index, minVisibility = 0.45) {
+            const point = landmarks[index];
+            return Boolean(point
+                && Number.isFinite(point.x)
+                && Number.isFinite(point.y)
+                && (point.visibility === undefined || point.visibility >= minVisibility));
+        }
+
+        function hasVisibleTriplet(landmarks, indices, minVisibility = 0.55) {
+            return indices.every(index => pointVisible(landmarks, index, minVisibility));
+        }
+
+        function getVideoAspectRatio() {
+            const video = document.getElementById('camera-video');
+            return video && video.videoWidth && video.videoHeight
+                ? video.videoWidth / video.videoHeight
+                : 1;
+        }
+
+        function getRequiredPoseView() {
+            if (state.activeId === 'barra') return 'frontal';
+            if (state.activeId === 'abdominal' || state.activeId === 'sugado') return 'lateral';
+            return null;
+        }
+
+        function getPoseView(landmarks) {
+            if (!Array.isArray(landmarks) || landmarks.length < 33) return null;
+            if (![11, 12, 23, 24].every(index => pointVisible(landmarks, index, 0.3))) return null;
+
+            const aspectRatio = getVideoAspectRatio();
+            const shoulder = {
+                x: (landmarks[11].x + landmarks[12].x) / 2,
+                y: (landmarks[11].y + landmarks[12].y) / 2
+            };
+            const hip = {
+                x: (landmarks[23].x + landmarks[24].x) / 2,
+                y: (landmarks[23].y + landmarks[24].y) / 2
+            };
+            const torsoLength = Math.hypot((shoulder.x - hip.x) * aspectRatio, shoulder.y - hip.y);
+            if (!torsoLength) return null;
+
+            const shoulderWidth = Math.hypot(
+                (landmarks[11].x - landmarks[12].x) * aspectRatio,
+                landmarks[11].y - landmarks[12].y
+            );
+            const hipWidth = Math.hypot(
+                (landmarks[23].x - landmarks[24].x) * aspectRatio,
+                landmarks[23].y - landmarks[24].y
+            );
+            const widthRatio = ((shoulderWidth + hipWidth) / 2) / torsoLength;
+            if (widthRatio >= 0.65) return 'frontal';
+            if (widthRatio <= 0.4) return 'lateral';
+            return 'obliqua';
+        }
+
+        function isPoseSuitableForExercise(landmarks) {
+            if (!Array.isArray(landmarks) || landmarks.length < 33) return false;
+
+            if (state.activeId === 'barra') {
+                return [11, 12, 23, 24].every(index => pointVisible(landmarks, index, 0.55))
+                    && hasVisibleTriplet(landmarks, [11, 13, 15])
+                    && hasVisibleTriplet(landmarks, [12, 14, 16]);
+            }
+            if (state.activeId === 'abdominal') {
+                const hasLeftTorso = pointVisible(landmarks, 11, 0.35) && pointVisible(landmarks, 23, 0.35);
+                const hasRightTorso = pointVisible(landmarks, 12, 0.35) && pointVisible(landmarks, 24, 0.35);
+                return (hasLeftTorso || hasRightTorso) && Number.isFinite(getTorsoMetric(landmarks, 0.35));
+            }
+            if (state.activeId === 'sugado') {
+                const leftSideVisible = hasVisibleTriplet(landmarks, [11, 13, 15], 0.35)
+                    && hasVisibleTriplet(landmarks, [23, 25, 27], 0.35);
+                const rightSideVisible = hasVisibleTriplet(landmarks, [12, 14, 16], 0.35)
+                    && hasVisibleTriplet(landmarks, [24, 26, 28], 0.35);
+                return leftSideVisible || rightSideVisible;
+            }
+            return true;
+        }
+
+        function isTrackedPose(landmarks) {
+            const leftShoulder = pointVisible(landmarks, 11, 0.3) ? landmarks[11] : null;
+            const rightShoulder = pointVisible(landmarks, 12, 0.3) ? landmarks[12] : null;
+            const leftHip = pointVisible(landmarks, 23, 0.3) ? landmarks[23] : null;
+            const rightHip = pointVisible(landmarks, 24, 0.3) ? landmarks[24] : null;
+            if ((!leftShoulder && !rightShoulder) || (!leftHip && !rightHip)) return false;
+            const shoulder = {
+                x: leftShoulder && rightShoulder ? (leftShoulder.x + rightShoulder.x) / 2 : (leftShoulder || rightShoulder).x,
+                y: leftShoulder && rightShoulder ? (leftShoulder.y + rightShoulder.y) / 2 : (leftShoulder || rightShoulder).y
+            };
+            const hip = {
+                x: leftHip && rightHip ? (leftHip.x + rightHip.x) / 2 : (leftHip || rightHip).x,
+                y: leftHip && rightHip ? (leftHip.y + rightHip.y) / 2 : (leftHip || rightHip).y
+            };
+            const aspectRatio = getVideoAspectRatio();
+            const isDynamicFloorExercise = ['abdominal', 'sugado'].includes(state.activeId);
+            const anchor = isDynamicFloorExercise
+                ? { x: hip.x * aspectRatio, y: hip.y }
+                : { x: (shoulder.x + hip.x) / 2, y: (shoulder.y + hip.y) / 2 };
+            const candidate = {
+                x: anchor.x,
+                y: anchor.y,
+                torsoLength: isDynamicFloorExercise
+                    ? Math.hypot((shoulder.x - hip.x) * aspectRatio, shoulder.y - hip.y)
+                    : Math.hypot(shoulder.x - hip.x, shoulder.y - hip.y),
+                pending: null
+            };
+            if (!candidate.torsoLength) return false;
+
+            if (!cameraState.poseTrack) {
+                cameraState.poseTrack = candidate;
+                return true;
+            }
+
+            const track = cameraState.poseTrack;
+            const displacement = Math.hypot(candidate.x - track.x, candidate.y - track.y);
+            const scaleRatio = candidate.torsoLength / track.torsoLength;
+            const maxDisplacement = state.activeId === 'abdominal' ? 0.3
+                : state.activeId === 'sugado' ? 0.4 : 0.18;
+            if (displacement > maxDisplacement || scaleRatio < 0.55 || scaleRatio > 1.8) {
+                const now = performance.now();
+                const pending = track.pending;
+                const pendingScaleRatio = pending ? candidate.torsoLength / pending.torsoLength : null;
+                const consistentWithPending = pending
+                    && now - pending.lastSeen <= 250
+                    && Math.hypot(candidate.x - pending.x, candidate.y - pending.y) <= 0.1
+                    && pendingScaleRatio >= 0.6
+                    && pendingScaleRatio <= 1.6;
+                track.pending = {
+                    ...candidate,
+                    frames: consistentWithPending ? pending.frames + 1 : 1,
+                    lastSeen: now
+                };
+                if (track.pending.frames < 4) return false;
+
+                track.x = candidate.x;
+                track.y = candidate.y;
+                track.torsoLength = candidate.torsoLength;
+                track.pending = null;
+                resetPoseMovementProgress();
+                return true;
+            }
+
+            track.pending = null;
+            track.x += (candidate.x - track.x) * 0.35;
+            track.y += (candidate.y - track.y) * 0.35;
+            track.torsoLength += (candidate.torsoLength - track.torsoLength) * 0.15;
+            return true;
+        }
+
+        function resetPoseMovementProgress() {
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+        }
+
+        function handleTransientPoseLoss() {
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            if (!cameraState.lastValidPoseAt || performance.now() - cameraState.lastValidPoseAt > 500) {
+                cameraState.movementPhase = null;
+                cameraState.qualifiedMovementPhases = {};
+                cameraState.qualifiedCycleArmed = false;
+                cameraState.abdominalExtreme = null;
+            }
+        }
+
+        function angleBetween(a, b, c) {
+            if (!a || !b || !c) return null;
+            const ab = { x: a.x - b.x, y: a.y - b.y };
+            const cb = { x: c.x - b.x, y: c.y - b.y };
+            const dot = ab.x * cb.x + ab.y * cb.y;
+            const mag = Math.sqrt(ab.x * ab.x + ab.y * ab.y) * Math.sqrt(cb.x * cb.x + cb.y * cb.y);
+            if (!mag) return null;
+            return Math.acos(Math.max(-1, Math.min(1, dot / mag))) * 180 / Math.PI;
+        }
+
+        function angleBetweenInVideo(a, b, c) {
+            if (!a || !b || !c) return null;
+            const aspectRatio = getVideoAspectRatio();
+            const scaleX = point => ({ x: point.x * aspectRatio, y: point.y });
+            return angleBetween(scaleX(a), scaleX(b), scaleX(c));
+        }
+
+        function averageValues(values) {
+            const valid = values.filter(value => Number.isFinite(value));
+            return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null;
+        }
+
+        function getAverageJointAngle(landmarks, triplets, minVisibility = 0.45) {
+            return averageValues(triplets.map(([a, b, c]) => (
+                pointVisible(landmarks, a, minVisibility)
+                    && pointVisible(landmarks, b, minVisibility)
+                    && pointVisible(landmarks, c, minVisibility)
+                    ? angleBetweenInVideo(landmarks[a], landmarks[b], landmarks[c])
+                    : null
+            )));
+        }
+
+        function getKneeExtension(landmarks, minVisibility = 0.45) {
+            return getAverageJointAngle(landmarks, [[23, 25, 27], [24, 26, 28]], minVisibility);
+        }
+
+        function isWithinExecutionTolerance(actual, target, pattern = getExecutionPattern()) {
+            if (!Number.isFinite(actual) || !Number.isFinite(target)) return false;
+            const deviation = Math.abs(actual - target);
+            // A vertical target is zero degrees, so use a 90-degree movement range as its percentage reference.
+            const referenceAngle = Math.abs(target) || (EXECUTION_ANGLE_RANGE_DEGREES / 2);
+            const deviationPercent = (deviation / referenceAngle) * 100;
+            return deviation <= pattern.maxAngleDeviationDegrees
+                && deviationPercent <= pattern.tolerance;
+        }
+
+        function isMovementPhaseWithinStandard(phase, metric, landmarks, pattern = getExecutionPattern()) {
+            if (!pattern.strictCriteria) return true;
+            const exerciseStandards = pattern.standards[state.activeId];
+            const standards = exerciseStandards && exerciseStandards[phase];
+            if (!standards) return false;
+
+            return Object.entries(standards).every(([joint, target]) => {
+                let actual = null;
+                if (joint === 'movement') actual = metric;
+                if (joint === 'torso') actual = getTorsoMetric(landmarks, 0.35);
+                if (joint === 'knee') actual = getKneeExtension(landmarks, 0.35);
+                return isWithinExecutionTolerance(actual, target, pattern);
+            });
+        }
+
+        function getExecutionPattern() {
+            return EXECUTION_PATTERNS[state.executionPattern] || EXECUTION_PATTERNS.moderado;
+        }
+
+        function selectExecutionPattern(patternId) {
+            if (!EXECUTION_PATTERNS[patternId]) return;
+            state.executionPattern = patternId;
+            localStorage.setItem(STORAGE_KEYS.EXECUTION_PATTERN, patternId);
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            updateExecutionPatternUI();
+            const pattern = getExecutionPattern();
+            const angleLimit = pattern.maxAngleDeviationDegrees
+                ? ` • desvio angular máximo de ${pattern.maxAngleDeviationDegrees}°`
+                : '';
+            showToast(`Padrão ${pattern.name} selecionado • tolerância ${pattern.tolerance}%${angleLimit}`, 'success');
+        }
+
+        function toggleExecutionPattern() {
+            selectExecutionPattern(state.executionPattern === 'moderado' ? 'dificil' : 'moderado');
+        }
+
+        function updateExecutionPatternUI() {
+            const pattern = getExecutionPattern();
+            const toggleButton = document.getElementById('execution-pattern-toggle');
+            const moderateOption = document.getElementById('execution-pattern-option-moderado');
+            const difficultOption = document.getElementById('execution-pattern-option-dificil');
+            const difficultActive = state.executionPattern === 'dificil';
+            const nextPattern = difficultActive ? 'Moderado' : 'Difícil';
+            if (toggleButton) {
+                toggleButton.setAttribute('aria-pressed', difficultActive ? 'true' : 'false');
+                toggleButton.setAttribute('aria-label', `Padrão atual: ${pattern.name}. Alternar para ${nextPattern}.`);
+                toggleButton.className = difficultActive
+                    ? 'w-full flex items-center justify-center gap-2 rounded-xl border border-red-400 bg-red-500/10 px-3 py-2.5 text-xs font-black text-slate-300 transition'
+                    : 'w-full flex items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-500/10 px-3 py-2.5 text-xs font-black text-slate-300 transition';
+            }
+            if (moderateOption) {
+                moderateOption.className = difficultActive
+                    ? 'px-2 py-1 text-slate-400'
+                    : 'rounded-md bg-amber-500 px-2 py-1 text-slate-950';
+            }
+            if (difficultOption) {
+                difficultOption.className = difficultActive
+                    ? 'rounded-md bg-red-500 px-2 py-1 text-white'
+                    : 'px-2 py-1 text-slate-400';
+            }
+            updateFullscreenCameraControls();
+            const description = document.getElementById('execution-pattern-description');
+            const tolerance = document.getElementById('execution-pattern-tolerance');
+            if (state.activeId === 'sugado') {
+                if (pattern.strictCriteria) {
+                    if (description) description.textContent = 'Difícil • fases no padrão; desvio relativo até 45% e angular até 25°';
+                    if (tolerance) tolerance.textContent = '45% • ±25°';
+                } else {
+                    if (description) description.textContent = 'Meio sugado • contagem pelo ciclo; erros de execução não anulam';
+                    if (tolerance) tolerance.textContent = 'Ciclo';
+                }
+                return;
+            }
+            if (pattern.strictCriteria) {
+                if (description) description.textContent = 'Difícil • critérios por fase; desvio relativo até 45% e angular até 25°';
+                if (tolerance) tolerance.textContent = '45% • ±25°';
+            } else {
+                if (description) description.textContent = `Padrão ${pattern.name.toLowerCase()} • tolerância de ${pattern.tolerance}%`;
+                if (tolerance) tolerance.textContent = `${pattern.tolerance}%`;
+            }
+        }
+
+        function getTorsoMetric(landmarks, minVisibility = 0.45) {
+            const leftShoulder = pointVisible(landmarks, 11, minVisibility) ? landmarks[11] : null;
+            const rightShoulder = pointVisible(landmarks, 12, minVisibility) ? landmarks[12] : null;
+            const leftHip = pointVisible(landmarks, 23, minVisibility) ? landmarks[23] : null;
+            const rightHip = pointVisible(landmarks, 24, minVisibility) ? landmarks[24] : null;
+            const shoulder = leftShoulder && rightShoulder
+                ? { x: (leftShoulder.x + rightShoulder.x) / 2, y: (leftShoulder.y + rightShoulder.y) / 2 }
+                : leftShoulder || rightShoulder;
+            const hip = leftHip && rightHip
+                ? { x: (leftHip.x + rightHip.x) / 2, y: (leftHip.y + rightHip.y) / 2 }
+                : leftHip || rightHip;
+            if (!shoulder || !hip) return null;
+            const dy = shoulder.y - hip.y;
+            const dx = (shoulder.x - hip.x) * getVideoAspectRatio();
+            const length = Math.sqrt(dx * dx + dy * dy);
+            if (!length) return null;
+            return Math.acos(Math.max(-1, Math.min(1, Math.abs(dy) / length))) * 180 / Math.PI;
+        }
+
+        function getMovementMetric(landmarks) {
+            if (!landmarks) return null;
+            if (state.activeId === 'barra') {
+                const left = pointVisible(landmarks, 11) && pointVisible(landmarks, 13) && pointVisible(landmarks, 15)
+                    ? angleBetween(landmarks[11], landmarks[13], landmarks[15]) : null;
+                const right = pointVisible(landmarks, 12) && pointVisible(landmarks, 14) && pointVisible(landmarks, 16)
+                    ? angleBetween(landmarks[12], landmarks[14], landmarks[16]) : null;
+                return averageValues([left, right]);
+            }
+
+            if (state.activeId === 'abdominal') {
+                return getTorsoMetric(landmarks, 0.35);
+            }
+
+            if (state.activeId === 'sugado') {
+                return getKneeExtension(landmarks, 0.35);
+            }
+
+            return null;
+        }
+
+        function getMovementPhase(metric, landmarks) {
+            if (!Number.isFinite(metric)) return null;
+            const pattern = getExecutionPattern();
+            if (state.activeId === 'barra') {
+                if (metric < pattern.barra.contracao) return 'contracao';
+                if (metric > pattern.barra.extensao) return 'extensao';
+            } else if (state.activeId === 'abdominal') {
+                if (pattern.strictCriteria) {
+                    if (cameraState.movementPhase === 'deitado') {
+                        return isWithinExecutionTolerance(metric, 0, pattern) ? 'subida' : 'deitado';
+                    }
+                    if (cameraState.movementPhase === 'subida') {
+                        return isWithinExecutionTolerance(metric, 90, pattern) ? 'deitado' : 'subida';
+                    }
+                    cameraState.abdominalExtreme = metric;
+                    return metric >= 45 ? 'deitado' : 'subida';
+                }
+                if (cameraState.movementPhase === 'deitado') {
+                    if (!Number.isFinite(cameraState.abdominalExtreme)) cameraState.abdominalExtreme = metric;
+                    cameraState.abdominalExtreme = Math.max(cameraState.abdominalExtreme, metric);
+                    return cameraState.abdominalExtreme - metric >= ABDOMINAL_MIN_EXCURSION_DEGREES
+                        ? 'subida' : 'deitado';
+                }
+                if (cameraState.movementPhase === 'subida') {
+                    if (!Number.isFinite(cameraState.abdominalExtreme)) cameraState.abdominalExtreme = metric;
+                    cameraState.abdominalExtreme = Math.min(cameraState.abdominalExtreme, metric);
+                    return metric - cameraState.abdominalExtreme >= ABDOMINAL_MIN_EXCURSION_DEGREES
+                        ? 'deitado' : 'subida';
+                }
+                cameraState.abdominalExtreme = metric;
+                return metric >= 45 ? 'deitado' : 'subida';
+            } else if (state.activeId === 'sugado') {
+                const torsoMetric = getTorsoMetric(landmarks, 0.35);
+                if (!Number.isFinite(torsoMetric)) return null;
+                const isStanding = pattern.strictCriteria
+                    ? isMovementPhaseWithinStandard('em_pe', metric, landmarks, pattern)
+                    : torsoMetric <= 40;
+                const isHorizontal = pattern.strictCriteria
+                    ? isWithinExecutionTolerance(torsoMetric, 90, pattern)
+                    : torsoMetric > 45;
+                const isKneeBent = pattern.strictCriteria
+                    ? isWithinExecutionTolerance(metric, 90, pattern)
+                    : metric < 165;
+                const isLegsExtended = pattern.strictCriteria
+                    ? isWithinExecutionTolerance(metric, 180, pattern)
+                    : metric > 120;
+
+                if (cameraState.movementPhase === 'em_pe') {
+                    return isKneeBent ? 'agachado' : 'em_pe';
+                }
+                if (cameraState.movementPhase === 'agachado') {
+                    return isHorizontal && isLegsExtended ? 'apoio_de_frente' : 'agachado';
+                }
+                if (cameraState.movementPhase === 'apoio_de_frente') {
+                    const leftSupportPosition = pattern.strictCriteria
+                        ? !isHorizontal || !isLegsExtended
+                        : metric < 120 || torsoMetric < 65;
+                    return leftSupportPosition ? 'agachado_retorno' : 'apoio_de_frente';
+                }
+                if (cameraState.movementPhase === 'agachado_retorno') {
+                    return isStanding ? 'em_pe' : 'agachado_retorno';
+                }
+                if (isStanding) return 'em_pe';
+                if (isKneeBent) return 'agachado';
+                if (isHorizontal && isLegsExtended) return 'apoio_de_frente';
+            }
+            return null;
+        }
+
+        function processAutomaticRep(metric, landmarks) {
+            const phase = getMovementPhase(metric, landmarks);
+            if (!phase) return;
+            const pattern = getExecutionPattern();
+
+            if (cameraState.stablePhase === phase) {
+                cameraState.stableFrames += 1;
+            } else {
+                cameraState.stablePhase = phase;
+                cameraState.stableFrames = 1;
+            }
+
+            const stableFrameTarget = ['abdominal', 'sugado'].includes(state.activeId)
+                ? Math.min(pattern.stableFrames, 2)
+                : pattern.stableFrames;
+            if (cameraState.stableFrames < stableFrameTarget) return;
+            const previous = cameraState.movementPhase;
+            cameraState.movementPhase = phase;
+            const phaseQualified = isMovementPhaseWithinStandard(phase, metric, landmarks, pattern);
+            if (pattern.strictCriteria && phaseQualified) {
+                cameraState.qualifiedMovementPhases[phase] = true;
+            }
+            if (state.activeId === 'abdominal' && previous !== phase) {
+                cameraState.abdominalExtreme = metric;
+            }
+
+            const cycleStartPhase = {
+                barra: 'extensao',
+                abdominal: 'deitado',
+                sugado: 'em_pe'
+            }[state.activeId];
+            const hasQualifiedMovementPhase = Object.keys(cameraState.qualifiedMovementPhases)
+                .some(qualifiedPhase => qualifiedPhase !== cycleStartPhase);
+            if (pattern.strictCriteria && phase === cycleStartPhase && phaseQualified
+                && !hasQualifiedMovementPhase) {
+                cameraState.qualifiedCycleArmed = true;
+            }
+            if (!previous) {
+                return;
+            }
+            const cooldownMs = ['abdominal', 'sugado'].includes(state.activeId) ? 100 : pattern.cooldownMs;
+
+            let completed = false;
+            if (state.activeId === 'barra') completed = previous === 'contracao' && phase === 'extensao';
+            if (state.activeId === 'abdominal') completed = previous === 'subida' && phase === 'deitado';
+            if (state.activeId === 'sugado') completed = previous === 'agachado_retorno' && phase === 'em_pe';
+
+            if (!completed) return;
+            const requiredPhases = {
+                barra: ['contracao', 'extensao'],
+                abdominal: ['subida', 'deitado'],
+                sugado: ['em_pe', 'agachado', 'apoio_de_frente', 'agachado_retorno']
+            }[state.activeId];
+            const standardsMet = !pattern.strictCriteria || requiredPhases.every(
+                requiredPhase => cameraState.qualifiedMovementPhases[requiredPhase]
+            );
+            const cycleWasArmed = cameraState.qualifiedCycleArmed;
+            cameraState.qualifiedMovementPhases = {};
+            if (pattern.strictCriteria && phaseQualified) {
+                cameraState.qualifiedMovementPhases[phase] = true;
+            }
+            cameraState.qualifiedCycleArmed = pattern.strictCriteria
+                && phase === cycleStartPhase
+                && phaseQualified;
+            const cycleIsValid = !pattern.strictCriteria || (cycleWasArmed && standardsMet);
+            if (!cycleIsValid || Date.now() - cameraState.lastCountAt < cooldownMs) return;
+
+            cameraState.lastCountAt = Date.now();
+            incrementRep();
+            updatePoseStatus('Movimento contado', 'success');
+        }
+
+        function updatePoseStatus(text, variant = 'neutral') {
+            const status = document.getElementById('pose-status');
+            if (!status) return;
+            const styles = {
+                neutral: 'bg-slate-950/80 border-slate-700 text-slate-300',
+                success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-300',
+                warning: 'bg-amber-950/90 border-amber-500/50 text-amber-300',
+                error: 'bg-red-950/90 border-red-500/50 text-red-300'
+            };
+            status.className = `absolute top-3 left-3 z-20 px-3 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-wider ${styles[variant] || styles.neutral}`;
+            status.textContent = text;
+        }
+
+        function drawPoseOverlay(landmarks) {
+            const canvas = document.getElementById('pose-overlay');
+            const video = document.getElementById('camera-video');
+            if (!canvas || !video || video.readyState < 2) return;
+
+            if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const connections = window.POSE_CONNECTIONS || [];
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+            ctx.lineWidth = 3;
+            connections.forEach(([start, end]) => {
+                const a = landmarks[start];
+                const b = landmarks[end];
+                if (!pointVisible(landmarks, start) || !pointVisible(landmarks, end)) return;
+                ctx.beginPath();
+                ctx.moveTo(a.x * canvas.width, a.y * canvas.height);
+                ctx.lineTo(b.x * canvas.width, b.y * canvas.height);
+                ctx.stroke();
+            });
+
+            landmarks.forEach((point) => {
+                if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+                    || (point.visibility !== undefined && point.visibility < 0.45)) return;
+                ctx.beginPath();
+                ctx.arc(point.x * canvas.width, point.y * canvas.height, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fill();
+            });
+        }
+
+        async function startPoseDetection(isRetry = false) {
+            if (typeof window.Pose === 'undefined') {
+                updatePoseStatus('Detecção indisponível: use +1', 'warning');
+                return;
+            }
+
+            await stopPoseDetection();
+            if (!isRetry) cameraState.poseRetryCount = 0;
+            if (!isRetry) cameraState.poseTrack = null;
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.qualifiedCycleArmed = false;
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+
+            const pose = new window.Pose({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${file}`
+            });
+            pose.setOptions({
+                selfieMode: cameraState.facingMode === 'user',
+                modelComplexity: /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || isRetry ? 0 : 1,
+                smoothLandmarks: true,
+                enableSegmentation: false,
+                minDetectionConfidence: 0.4,
+                minTrackingConfidence: 0.4
+            });
+
+            pose.onResults((results) => {
+                cameraState.poseReady = true;
+                if (cameraState.poseWatchdogId) {
+                    clearTimeout(cameraState.poseWatchdogId);
+                    cameraState.poseWatchdogId = null;
+                }
+                const landmarks = results.poseLandmarks;
+                const requiredView = getRequiredPoseView();
+                const detectedView = getPoseView(landmarks);
+                if (!Array.isArray(landmarks) || landmarks.length < 33) {
+                    document.getElementById('pose-confidence').textContent = 'Pessoa não detectada';
+                    updatePoseStatus(
+                        requiredView === 'frontal' ? 'Posicione-se de frente para a câmera' : 'Posicione-se de lado para a câmera',
+                        'warning'
+                    );
+                    drawPoseOverlay([]);
+                    handleTransientPoseLoss();
+                    return;
+                }
+
+                const confidentlyWrongView = requiredView === 'lateral'
+                    ? detectedView === 'frontal'
+                    : detectedView === 'lateral';
+                if (requiredView && confidentlyWrongView) {
+                    document.getElementById('pose-confidence').textContent = 'Ajuste o ângulo da câmera';
+                    updatePoseStatus(
+                        requiredView === 'frontal' ? 'Barra fixa: fique de frente para a câmera' : 'Exercício: fique de lado para a câmera',
+                        'warning'
+                    );
+                    drawPoseOverlay([]);
+                    handleTransientPoseLoss();
+                    return;
+                }
+
+                if (!isPoseSuitableForExercise(landmarks)) {
+                    document.getElementById('pose-confidence').textContent = 'Pessoa não detectada';
+                    updatePoseStatus('Mantenha visíveis as articulações do exercício', 'warning');
+                    drawPoseOverlay([]);
+                    handleTransientPoseLoss();
+                    return;
+                }
+
+                if (!isTrackedPose(landmarks)) {
+                    document.getElementById('pose-confidence').textContent = 'Estabilizando rastreamento';
+                    updatePoseStatus('Aguardando posição estável do executante', 'warning');
+                    drawPoseOverlay([]);
+                    handleTransientPoseLoss();
+                    return;
+                }
+
+                cameraState.lastValidPoseAt = performance.now();
+                drawPoseOverlay(landmarks);
+                document.getElementById('pose-confidence').textContent = 'Pessoa rastreada';
+                const autoCount = document.getElementById('auto-count-checkbox')?.checked;
+                if (autoCount && state.isRunning && ['barra', 'abdominal', 'sugado'].includes(state.activeId)) {
+                    const metric = getMovementMetric(landmarks);
+                    if (Number.isFinite(metric)) {
+                        const labels = {
+                            barra: 'Barra • cotovelo',
+                            abdominal: 'Abdominal • tronco',
+                            sugado: 'Meio sugado • joelho'
+                        };
+                        const phase = getMovementPhase(metric, landmarks);
+                        const sugadoPhaseLabels = {
+                            em_pe: 'em pé',
+                            agachado: 'agachado',
+                            apoio_de_frente: 'apoio de frente',
+                            agachado_retorno: 'agachado (retorno)'
+                        };
+                        const phaseLabel = state.activeId === 'sugado' ? sugadoPhaseLabels[phase] || phase : phase;
+                        updatePoseStatus(
+                            `${labels[state.activeId]} ${Math.round(metric)}°${phase ? ` • ${phaseLabel}` : ' • transição do movimento'}`,
+                            phase ? 'success' : 'neutral'
+                        );
+                        processAutomaticRep(metric, landmarks);
+                    } else {
+                        updatePoseStatus('Ajuste o enquadramento', 'warning');
+                    }
+                } else if (autoCount) {
+                    updatePoseStatus('Contagem automática pronta', 'neutral');
+                } else {
+                    updatePoseStatus('Contagem automática desligada', 'neutral');
+                }
+            });
+
+            cameraState.pose = pose;
+            cameraState.poseReady = false;
+            cameraState.poseWatchdogId = setTimeout(() => {
+                if (!cameraState.isOpen || cameraState.poseReady || cameraState.pose !== pose) return;
+                if (cameraState.poseRetryCount < 1) {
+                    cameraState.poseRetryCount += 1;
+                    updatePoseStatus('Reiniciando detector...', 'warning');
+                    startPoseDetection(true).catch(error => {
+                        console.error('Falha ao reiniciar detector de pose:', error);
+                        updatePoseStatus('Detector indisponível: use +1', 'error');
+                    });
+                } else {
+                    updatePoseStatus('Detector sem resposta: feche e reabra a câmera', 'error');
+                }
+            }, 10000);
+
+            const video = document.getElementById('camera-video');
+            const targetFrameInterval = 1000 / 60;
+            const useVideoFrameCallback = typeof video.requestVideoFrameCallback === 'function';
+            let lastFrameStartedAt = 0;
+
+            const processFrame = async () => {
+                const poseForFrame = cameraState.pose;
+                if (!cameraState.isOpen || !poseForFrame) return;
+                const frameStartedAt = performance.now();
+                if (useVideoFrameCallback && frameStartedAt - lastFrameStartedAt < targetFrameInterval) {
+                    cameraState.poseFrameUsesVideoCallback = true;
+                    cameraState.poseFrameId = video.requestVideoFrameCallback(processFrame);
+                    return;
+                }
+                lastFrameStartedAt = frameStartedAt;
+                if (video.readyState >= 2) {
+                    try {
+                        await poseForFrame.send({ image: video });
+                    } catch (error) {
+                        console.error('Erro no detector de pose:', error);
+                        updatePoseStatus('Detecção falhou: use +1', 'error');
+                    }
+                }
+                if (!cameraState.isOpen || cameraState.pose !== poseForFrame) return;
+                const elapsed = performance.now() - frameStartedAt;
+                cameraState.poseFrameUsesVideoCallback = useVideoFrameCallback;
+                cameraState.poseFrameId = useVideoFrameCallback
+                    ? video.requestVideoFrameCallback(processFrame)
+                    : window.setTimeout(processFrame, Math.max(0, targetFrameInterval - elapsed));
+            };
+
+            cameraState.poseReady = false;
+            updatePoseStatus('Carregando detector...', 'neutral');
+            processFrame();
+        }
+
+        async function stopPoseDetection() {
+            if (cameraState.poseFrameId !== null) {
+                const video = document.getElementById('camera-video');
+                if (cameraState.poseFrameUsesVideoCallback && video.cancelVideoFrameCallback) {
+                    video.cancelVideoFrameCallback(cameraState.poseFrameId);
+                } else {
+                    clearTimeout(cameraState.poseFrameId);
+                }
+                cameraState.poseFrameId = null;
+                cameraState.poseFrameUsesVideoCallback = false;
+            }
+            if (cameraState.poseWatchdogId) {
+                clearTimeout(cameraState.poseWatchdogId);
+                cameraState.poseWatchdogId = null;
+            }
+            const previousPose = cameraState.pose;
+            cameraState.pose = null;
+            cameraState.poseReady = false;
+            cameraState.movementPhase = null;
+            cameraState.stablePhase = null;
+            cameraState.stableFrames = 0;
+            cameraState.qualifiedMovementPhases = {};
+            cameraState.abdominalExtreme = null;
+            cameraState.lastValidPoseAt = 0;
+            if (previousPose && typeof previousPose.close === 'function') {
+                try {
+                    await Promise.resolve(previousPose.close());
+                } catch (error) {
+                    console.warn('Não foi possível liberar o detector de pose anterior.', error);
+                }
+            }
+            const canvas = document.getElementById('pose-overlay');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            document.getElementById('pose-confidence').textContent = 'Pose aguardando';
+            updatePoseStatus('Contagem automática: aguardando', 'neutral');
+        }
+
+        async function toggleCameraFullscreen() {
+            const stage = document.getElementById('camera-stage');
+            const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
+            if (fullscreenElement === stage || cameraState.fullscreenFallback) {
+                if (document.exitFullscreen && fullscreenElement === stage) {
+                    await document.exitFullscreen().catch(() => {});
+                } else if (document.webkitExitFullscreen && fullscreenElement === stage) {
+                    document.webkitExitFullscreen();
+                } else {
+                    cameraState.fullscreenFallback = false;
+                    stage.classList.remove('camera-fullscreen-mode');
+                    syncCameraFullscreenUI();
+                }
+                return;
+            }
+
+            try {
+                if (stage.requestFullscreen) {
+                    await stage.requestFullscreen();
+                } else if (stage.webkitRequestFullscreen) {
+                    stage.webkitRequestFullscreen();
+                } else {
+                    cameraState.fullscreenFallback = true;
+                    stage.classList.add('camera-fullscreen-mode');
+                    syncCameraFullscreenUI();
+                }
+            } catch (error) {
+                cameraState.fullscreenFallback = true;
+                stage.classList.add('camera-fullscreen-mode');
+                syncCameraFullscreenUI();
+                console.warn('Usando tela cheia compatível com este navegador.', error);
+            }
+        }
+
+        function syncCameraFullscreenUI() {
+            const stage = document.getElementById('camera-stage');
+            const button = document.getElementById('camera-fullscreen-btn');
+            if (!stage || !button) return;
+            const isFullscreen = cameraState.fullscreenFallback ||
+                document.fullscreenElement === stage ||
+                document.webkitFullscreenElement === stage;
+            if (!isFullscreen && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                stage.classList.remove('camera-fullscreen-mode');
+                cameraState.fullscreenFallback = false;
+            } else if (isFullscreen) {
+                stage.classList.add('camera-fullscreen-mode');
+            }
+            button.textContent = isFullscreen ? 'Sair da tela cheia' : 'Tela cheia';
+            button.setAttribute('aria-label', isFullscreen ? 'Sair da tela cheia' : 'Abrir câmera em tela cheia');
+            updateFullscreenCameraControls();
+        }
+
+        function updateFullscreenCameraControls() {
+            document.querySelectorAll('.fullscreen-exercise-btn').forEach(button => {
+                button.setAttribute('aria-pressed', String(button.dataset.exercise === state.activeId));
+            });
+            const pattern = getExecutionPattern();
+            const difficultActive = state.executionPattern === 'dificil';
+            const patternButton = document.getElementById('fullscreen-execution-pattern-toggle');
+            const moderateOption = document.getElementById('fullscreen-pattern-option-moderado');
+            const difficultOption = document.getElementById('fullscreen-pattern-option-dificil');
+            if (patternButton) {
+                patternButton.setAttribute('aria-pressed', String(difficultActive));
+                patternButton.setAttribute(
+                    'aria-label',
+                    `Padrão atual: ${pattern.name}. Alternar para ${difficultActive ? 'Moderado' : 'Difícil'}.`
+                );
+                patternButton.className = difficultActive
+                    ? 'shrink-0 rounded-lg border border-red-400/70 bg-red-950/80 px-2.5 py-2 text-[11px] font-black text-white'
+                    : 'shrink-0 rounded-lg border border-amber-400/60 bg-slate-950 px-2.5 py-2 text-[11px] font-black text-white';
+            }
+            if (moderateOption) {
+                moderateOption.className = difficultActive
+                    ? 'px-1.5 py-1 text-slate-400'
+                    : 'rounded-md bg-amber-500 px-1.5 py-1 text-slate-950';
+            }
+            if (difficultOption) {
+                difficultOption.className = difficultActive
+                    ? 'rounded-md bg-red-500 px-1.5 py-1 text-white'
+                    : 'px-1.5 py-1 text-slate-300';
+            }
+            const facingButton = document.getElementById('fullscreen-camera-facing-btn');
+            if (facingButton) {
+                facingButton.textContent = cameraState.facingMode === 'user'
+                    ? 'Câmera frontal'
+                    : 'Câmera traseira';
+            }
+        }
+
+        function selectFullscreenExercise(exerciseId) {
+            if (!EXERCISES[exerciseId]) return;
+            selectExercise(exerciseId);
+            updateFullscreenCameraControls();
+        }
+
+        async function toggleFullscreenCameraFacing() {
+            const nextFacing = cameraState.facingMode === 'user' ? 'environment' : 'user';
+            await selectCameraFacing(nextFacing);
+            updateFullscreenCameraControls();
+        }
+
+        async function toggleCamera() {
+            if (cameraState.isOpen) {
+                await closeCamera();
+            } else {
+                await openCamera();
+            }
+        }
+
+        async function openCamera() {
+            const errorBox = document.getElementById('camera-error-box');
+            const errorMsg = document.getElementById('camera-error-msg');
+            errorBox.classList.add('hidden');
+
+            if (!window.isSecureContext) {
+                errorMsg.textContent = 'A câmera exige HTTPS em celulares e tablets. Use Safari no iOS ou Chrome no Android; localhost e 127.0.0.1 só funcionam no próprio dispositivo.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                errorMsg.textContent = 'Seu navegador não suporta acesso à câmera (getUserMedia indisponível). Tente abrir em um navegador moderno como Chrome ou Safari via HTTPS.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                // Encerra stream anterior caso exista
+                await stopPoseDetection();
+                if (cameraState.stream) {
+                    cameraState.stream.getTracks().forEach(track => track.stop());
+                    cameraState.stream = null;
+                }
+                await new Promise(resolve => setTimeout(resolve, 180));
+
+                let devices = [];
+                try {
+                    devices = await navigator.mediaDevices.enumerateDevices();
+                } catch (enumerationError) {
+                    console.warn('Lista de câmeras indisponível; usando seleção automática do navegador.', enumerationError);
+                }
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                if (cameraState.selectedDeviceId &&
+                    !videoDevices.some(device => device.deviceId === cameraState.selectedDeviceId)) {
+                    cameraState.selectedDeviceId = null;
+                }
+
+                const mobileDevice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+                const videoAttempts = [];
+                if (cameraState.selectedDeviceId) {
+                    videoAttempts.push({
+                        deviceId: { exact: cameraState.selectedDeviceId },
+                        width: { ideal: mobileDevice ? 960 : 1280 },
+                        height: { ideal: mobileDevice ? 540 : 720 },
+                        frameRate: { ideal: 60, max: 60 }
+                    });
+                }
+                videoAttempts.push({
+                    facingMode: { exact: cameraState.facingMode },
+                    frameRate: { ideal: 60, max: 60 }
+                });
+                videoAttempts.push({
+                    facingMode: { ideal: cameraState.facingMode },
+                    width: { ideal: mobileDevice ? 960 : 1280 },
+                    height: { ideal: mobileDevice ? 540 : 720 },
+                    frameRate: { ideal: 60, max: 60 }
+                });
+                videoAttempts.push({
+                    facingMode: { ideal: cameraState.facingMode },
+                    frameRate: { ideal: 60, max: 60 }
+                });
+                videoAttempts.push(true);
+
+                let stream;
+                let lastCameraError;
+                for (const videoConstraints of videoAttempts) {
+                    try {
+                        stream = await navigator.mediaDevices.getUserMedia({
+                            video: videoConstraints,
+                            audio: false
+                        });
+                        break;
+                    } catch (constraintError) {
+                        lastCameraError = constraintError;
+                        if (constraintError.name === 'NotAllowedError' ||
+                            constraintError.name === 'PermissionDeniedError' ||
+                            constraintError.name === 'NotReadableError') {
+                            throw constraintError;
+                        }
+                    }
+                }
+                if (!stream) throw lastCameraError || new Error('Não foi possível iniciar a câmera.');
+
+                cameraState.stream = stream;
+                cameraState.isOpen = true;
+                const activeTrack = stream.getVideoTracks()[0];
+                const actualFrameRate = activeTrack && activeTrack.getSettings
+                    ? activeTrack.getSettings().frameRate
+                    : null;
+                const activeDeviceId = activeTrack && activeTrack.getSettings
+                    ? activeTrack.getSettings().deviceId
+                    : null;
+                if (activeDeviceId) cameraState.selectedDeviceId = activeDeviceId;
+                const activeFacingMode = activeTrack && activeTrack.getSettings
+                    ? activeTrack.getSettings().facingMode
+                    : null;
+                if (activeFacingMode && activeFacingMode !== cameraState.facingMode) {
+                    stream.getTracks().forEach(track => track.stop());
+                    cameraState.stream = null;
+                    throw new DOMException('A câmera escolhida não está disponível.', 'NotFoundError');
+                }
+
+                const videoEl = document.getElementById('camera-video');
+                videoEl.srcObject = stream;
+                videoEl.setAttribute('playsinline', '');
+                videoEl.setAttribute('webkit-playsinline', '');
+                videoEl.muted = true;
+                await new Promise((resolve) => {
+                    if (videoEl.readyState >= 2) {
+                        resolve();
+                    } else {
+                        videoEl.onloadedmetadata = resolve;
+                    }
+                });
+                try {
+                    await videoEl.play();
+                } catch (playError) {
+                    console.warn('O navegador não iniciou a prévia da câmera.', playError);
+                    const previewError = new Error('O navegador bloqueou a prévia da câmera. Permita a reprodução de vídeo e tente novamente no Safari ou Chrome.');
+                    previewError.name = 'PlaybackError';
+                    throw previewError;
+                }
+                await startPoseDetection();
+                if (Number.isFinite(actualFrameRate) && actualFrameRate < 60) {
+                    showToast(
+                        `Câmera limitada a ${Math.round(actualFrameRate)} FPS; a taxa efetiva do MediaPipe pode ser menor.`,
+                        'warning'
+                    );
+                }
+
+                // Espelha por padrão na câmera frontal e desespelha na traseira
+                cameraState.isMirrored = (cameraState.facingMode === 'user');
+                applyMirrorUI();
+
+                // Atualiza interface da gaveta e botões
+                document.getElementById('camera-drawer').classList.remove('hidden');
+                document.getElementById('toggle-camera-text').textContent = 'Fechar Câmera';
+                const toggleBtn = document.getElementById('toggle-camera-btn');
+                toggleBtn.className = 'px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm uppercase tracking-wide transition flex items-center gap-2';
+
+                const pill = document.getElementById('camera-status-pill');
+                pill.textContent = 'Ativa';
+                pill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+
+                document.getElementById('camera-facing-select').value = cameraState.facingMode;
+
+                updateTimerUI();
+                updateCounterUI();
+                showToast('Câmera de conferência ativada!', 'success');
+
+            } catch (err) {
+                console.error('Erro ao acessar câmera:', err);
+                cameraState.isOpen = false;
+                await stopPoseDetection();
+                if (cameraState.stream) {
+                    cameraState.stream.getTracks().forEach(track => track.stop());
+                    cameraState.stream = null;
+                }
+                const videoEl = document.getElementById('camera-video');
+                if (videoEl) videoEl.srcObject = null;
+                document.getElementById('camera-drawer').classList.add('hidden');
+                document.getElementById('toggle-camera-text').textContent = 'Abrir Câmera';
+                document.getElementById('camera-status-pill').textContent = 'Desligada';
+                document.getElementById('camera-status-pill').className =
+                    'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+                document.getElementById('toggle-camera-btn').className =
+                    'px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm uppercase tracking-wide shadow-lg shadow-blue-600/20 transition flex items-center gap-2';
+                let friendlyReason = 'Permissão de câmera negada ou dispositivo não encontrado.';
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    friendlyReason = 'Permissão de acesso à câmera foi negada. Libere o acesso nas configurações de privacidade do navegador e tente novamente.';
+                } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                    friendlyReason = `A câmera ${cameraState.facingMode === 'user' ? 'frontal' : 'traseira'} não foi encontrada ou não está disponível neste dispositivo. Selecione a outra câmera ou verifique as permissões.`;
+                } else if (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError') {
+                    friendlyReason = `A câmera ${cameraState.facingMode === 'user' ? 'frontal' : 'traseira'} solicitada não está disponível neste dispositivo. Selecione a outra câmera.`;
+                } else if (err.name === 'NotReadableError') {
+                    friendlyReason = 'A câmera está em uso. Feche outros apps que usam a câmera e tente novamente.';
+                } else if (err.name === 'SecurityError') {
+                    friendlyReason = 'O navegador bloqueou a câmera. Abra este app em HTTPS usando Safari (iPhone/iPad) ou Chrome (Android), fora de navegadores internos de redes sociais.';
+                } else if (err.name === 'PlaybackError') {
+                    friendlyReason = err.message;
+                } else if (err.name === 'AbortError') {
+                    friendlyReason = 'A câmera interrompeu a inicialização. Feche e abra novamente a câmera; em celulares, feche outros apps que possam estar usando-a.';
+                }
+                errorMsg.textContent = friendlyReason;
+                errorBox.classList.remove('hidden');
+                showToast('Falha ao abrir a câmera', 'warning');
+            }
+        }
+
+        async function closeCamera() {
+            if (cameraState.isRecording) {
+                stopVideoRecording();
+            }
+            await stopPoseDetection();
+            if (cameraState.stream) {
+                cameraState.stream.getTracks().forEach(track => track.stop());
+                cameraState.stream = null;
+            }
+            const videoEl = document.getElementById('camera-video');
+            if (videoEl) videoEl.srcObject = null;
+
+            cameraState.isOpen = false;
+            document.getElementById('camera-drawer').classList.add('hidden');
+            document.getElementById('toggle-camera-text').textContent = 'Abrir Câmera';
+
+            const toggleBtn = document.getElementById('toggle-camera-btn');
+            toggleBtn.className = 'px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm uppercase tracking-wide shadow-lg shadow-blue-600/20 transition flex items-center gap-2';
+
+            const pill = document.getElementById('camera-status-pill');
+            pill.textContent = 'Desligada';
+            pill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+
+            showToast('Câmera encerrada', 'info');
+        }
+
+        async function selectCameraFacing(facingMode) {
+            if (!['user', 'environment'].includes(facingMode)) return;
+            if (cameraState.isRecording) {
+                document.getElementById('camera-facing-select').value = cameraState.facingMode;
+                showToast('Pare a gravação antes de trocar a câmera.', 'warning');
+                return;
+            }
+            cameraState.facingMode = facingMode;
+            cameraState.selectedDeviceId = null;
+            document.getElementById('camera-facing-select').value = facingMode;
+            updateFullscreenCameraControls();
+            if (cameraState.isOpen) {
+                await openCamera();
+            }
+        }
+
+        function toggleMirror() {
+            cameraState.isMirrored = !cameraState.isMirrored;
+            applyMirrorUI();
+        }
+
+        function applyMirrorUI() {
+            const videoEl = document.getElementById('camera-video');
+            const overlay = document.getElementById('pose-overlay');
+            const mirrorBtn = document.getElementById('mirror-btn');
+            if (cameraState.isMirrored) {
+                videoEl.style.transform = 'scaleX(-1)';
+                if (overlay) overlay.style.transform = 'scaleX(-1)';
+                mirrorBtn.className = 'px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold transition flex items-center gap-1.5';
+            } else {
+                videoEl.style.transform = 'scaleX(1)';
+                if (overlay) overlay.style.transform = 'scaleX(1)';
+                mirrorBtn.className = 'px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition flex items-center gap-1.5';
+            }
+        }
+
+        function updateGuideLinePosition(val) {
+            const line = document.getElementById('guide-line');
+            const label = document.getElementById('guide-pct-label');
+            if (line) line.style.top = `${val}%`;
+            if (label) label.textContent = `${val}%`;
+        }
+
+        function toggleGuideLineVisibility() {
+            cameraState.guideVisible = !cameraState.guideVisible;
+            const line = document.getElementById('guide-line');
+            const btn = document.getElementById('toggle-guide-btn');
+            if (cameraState.guideVisible) {
+                line.classList.remove('hidden');
+                btn.textContent = 'Ocultar Linha';
+            } else {
+                line.classList.add('hidden');
+                btn.textContent = 'Mostrar Linha';
+            }
+        }
+
+        // Gravação de Vídeo (MediaRecorder API)
+        function toggleManualRecording() {
+            if (cameraState.isRecording) {
+                stopVideoRecording();
+            } else {
+                startVideoRecording();
+            }
+        }
+
+        function startVideoRecording() {
+            if (!cameraState.stream || cameraState.isRecording) return;
+
+            if (typeof MediaRecorder === 'undefined') {
+                showToast('Gravação de vídeo não suportada neste navegador.', 'warning');
+                return;
+            }
+
+            try {
+                cameraState.recordedChunks = [];
+
+                // Seleciona o melhor mimeType compatível (MP4 no Safari/iOS ou WebM no Chrome/Android)
+                const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+                const mimeTypes = isAppleMobile ? [
+                    'video/mp4;codecs=avc1.42E01E',
+                    'video/mp4',
+                    'video/webm;codecs=vp8',
+                    'video/webm'
+                ] : [
+                    'video/webm;codecs=vp9',
+                    'video/webm;codecs=vp8',
+                    'video/webm',
+                    'video/mp4;codecs=avc1.42E01E',
+                    'video/mp4'
+                ];
+                let selectedMime = '';
+                for (const mime of mimeTypes) {
+                    if (!MediaRecorder.isTypeSupported || MediaRecorder.isTypeSupported(mime)) {
+                        selectedMime = mime;
+                        break;
+                    }
+                }
+
+                const options = selectedMime ? {
+                    mimeType: selectedMime,
+                    videoBitsPerSecond: /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ? 1800000 : 3000000
+                } : {};
+                const recorder = new MediaRecorder(cameraState.stream, options);
+
+                recorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        cameraState.recordedChunks.push(event.data);
+                    }
+                };
+
+                recorder.onstop = () => {
+                    const actualMime = recorder.mimeType || selectedMime ||
+                        (cameraState.recordedChunks[0] && cameraState.recordedChunks[0].type) || 'video/webm';
+                    buildReplayPlayer(actualMime);
+                };
+
+                recorder.start(250);
+                cameraState.mediaRecorder = recorder;
+                cameraState.isRecording = true;
+
+                // Atualiza indicadores visuais de gravação
+                document.getElementById('hud-rec-badge').classList.remove('hidden');
+                document.getElementById('manual-rec-text').textContent = 'Parar Gravação';
+                document.getElementById('manual-rec-btn').className = 'px-3.5 py-2 rounded-xl bg-red-600 text-white border border-red-400 text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-red-600/30';
+                document.getElementById('rec-dot').className = 'w-2.5 h-2.5 rounded-full bg-white animate-ping';
+
+            } catch (e) {
+                console.error('Erro ao iniciar gravação:', e);
+                showToast('Não foi possível iniciar a gravação de vídeo.', 'warning');
+            }
+        }
+
+        function stopVideoRecording() {
+            if (!cameraState.mediaRecorder || !cameraState.isRecording) return;
+            try {
+                if (cameraState.mediaRecorder.state !== 'inactive') {
+                    cameraState.mediaRecorder.stop();
+                }
+            } catch (e) {
+                console.error('Erro ao parar gravação:', e);
+            }
+            cameraState.isRecording = false;
+
+            document.getElementById('hud-rec-badge').classList.add('hidden');
+            document.getElementById('manual-rec-text').textContent = 'Gravar Agora';
+            document.getElementById('manual-rec-btn').className = 'px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 text-xs font-bold transition flex items-center gap-1.5';
+            document.getElementById('rec-dot').className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+        }
+
+        function buildReplayPlayer(mimeType) {
+            if (!cameraState.recordedChunks.length) return;
+
+            if (cameraState.replayUrl) {
+                URL.revokeObjectURL(cameraState.replayUrl);
+            }
+
+            const blob = new Blob(cameraState.recordedChunks, { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            cameraState.replayUrl = url;
+
+            const isMp4 = mimeType.includes('mp4');
+            const ext = isMp4 ? 'mp4' : 'webm';
+            const ex = EXERCISES[state.activeId];
+
+            const replayContainer = document.getElementById('replay-container');
+            const replayVideo = document.getElementById('replay-video');
+            const downloadBtn = document.getElementById('download-replay-btn');
+            const metaBadge = document.getElementById('replay-meta-badge');
+
+            replayVideo.src = url;
+            downloadBtn.href = url;
+            downloadBtn.download = `taf-pmma-${ex.id}-${Date.now()}.${ext}`;
+            metaBadge.textContent = `${ex.name} • ${state.count} ${ex.unit}`;
+
+            replayContainer.classList.remove('hidden');
+            replayContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            showToast('Replay da execução pronto para análise!', 'success');
+        }
+
+        function closeReplay() {
+            const replayContainer = document.getElementById('replay-container');
+            const replayVideo = document.getElementById('replay-video');
+            replayVideo.pause();
+            replayContainer.classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const colors = {
+                info: 'bg-slate-800 border-slate-700 text-slate-100',
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200'
+            };
+
+            toast.className = `px-4 py-3 rounded-2xl border shadow-2xl text-xs sm:text-sm font-semibold text-center backdrop-blur-md transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+    </script>
+</body>
+</html>
