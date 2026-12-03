@@ -510,6 +510,38 @@
                     <p id="run-activity-import-status" class="mt-2 hidden text-[11px] text-slate-300" aria-live="polite"></p>
                 </div>
 
+                <div id="run-live-gps-panel" class="hidden mb-3 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-emerald-300">Corrida ao vivo pelo GPS do iPhone</p>
+                            <p class="mt-1 text-[11px] text-slate-400">Autorize a localização e mantenha esta página aberta no Safari. Avisos a cada 400 m; a frequência cardíaca continua disponível por FIT/GPX.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="gps-run-start-btn" type="button" onclick="startGpsRun()" class="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/20">
+                                Iniciar com GPS
+                            </button>
+                            <button id="gps-run-stop-btn" type="button" onclick="stopGpsRun()" class="hidden shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/20">
+                                Parar e pausar
+                            </button>
+                        </div>
+                    </div>
+                    <p id="gps-run-status" class="mt-2 text-[11px] text-slate-300" aria-live="polite">GPS desligado.</p>
+                    <div id="gps-live-metrics" class="hidden mt-2 grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-lg bg-slate-950/60 p-2">
+                            <span class="block text-[10px] uppercase text-slate-500">Distância</span>
+                            <span id="gps-live-distance" class="font-mono text-xs font-bold text-white">0 m</span>
+                        </div>
+                        <div class="rounded-lg bg-slate-950/60 p-2">
+                            <span class="block text-[10px] uppercase text-slate-500">Tempo</span>
+                            <span id="gps-live-time" class="font-mono text-xs font-bold text-white">00:00:00</span>
+                        </div>
+                        <div class="rounded-lg bg-slate-950/60 p-2">
+                            <span class="block text-[10px] uppercase text-slate-500">Ritmo médio</span>
+                            <span id="gps-live-pace" class="font-mono text-xs font-bold text-white">--:-- /km</span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Botão Enorme de Toque Rápido + Botão de Correção (-1) -->
                 <div class="flex gap-2.5">
                     <button onclick="decrementRep()" class="w-16 rounded-2xl bg-slate-800 hover:bg-slate-700 active:bg-slate-950 border border-slate-700 text-slate-300 font-black text-2xl flex items-center justify-center transition" title="Corrigir (-1)">
@@ -898,6 +930,26 @@
             count: 0,
             laps: 0,
             history: []
+        };
+
+        let gpsState = {
+            isStarting: false,
+            isEnabled: false,
+            isTracking: false,
+            isFinished: false,
+            watchId: null,
+            pendingPosition: null,
+            lastPosition: null,
+            startedAtEpoch: null,
+            baseMeters: 0,
+            totalMeters: 0,
+            nextSplitMeters: 400,
+            lastSplitElapsedSeconds: 0,
+            lastUiUpdateAt: 0,
+            lastErrorCode: null,
+            pointCount: 0,
+            trackPoints: [],
+            splits: []
         };
 
         // Estado do Módulo de Câmera e Gravação
@@ -1298,12 +1350,346 @@
             } catch (e) {}
         }
 
+        function getRunElapsedSeconds() {
+            const elapsedMs = state.timerElapsedMs
+                + (state.isRunning && state.timerStartedAt !== null
+                    ? performance.now() - state.timerStartedAt
+                    : 0);
+            return Math.max(0, elapsedMs / 1000);
+        }
+
+        function updateGpsLiveMetrics(force = false) {
+            if (state.activeId !== 'corrida') return;
+            const now = performance.now();
+            if (!force && now - gpsState.lastUiUpdateAt < 1000) return;
+            gpsState.lastUiUpdateAt = now;
+
+            const elapsed = getRunElapsedSeconds();
+            document.getElementById('gps-live-distance').textContent = `${Math.round(state.count)} m`;
+            document.getElementById('gps-live-time').textContent = formatTime(elapsed);
+            document.getElementById('gps-live-pace').textContent = calculatePaceString(state.count, elapsed);
+        }
+
+        function updateGpsPanel(message) {
+            const startButton = document.getElementById('gps-run-start-btn');
+            const stopButton = document.getElementById('gps-run-stop-btn');
+            const status = document.getElementById('gps-run-status');
+            const metrics = document.getElementById('gps-live-metrics');
+            if (!startButton || !stopButton || !status || !metrics) return;
+
+            startButton.classList.toggle('hidden', gpsState.isStarting || gpsState.isEnabled);
+            stopButton.classList.toggle('hidden', !gpsState.isEnabled);
+            startButton.disabled = gpsState.isStarting || gpsState.isFinished;
+            startButton.textContent = gpsState.isStarting
+                ? 'Aguardando GPS...'
+                : gpsState.isFinished ? 'GPS finalizado' : 'Iniciar com GPS';
+            metrics.classList.toggle('hidden', !gpsState.isEnabled && !gpsState.isFinished);
+
+            if (gpsState.isStarting) {
+                status.textContent = message || 'Solicitando localização. Permita o acesso quando o Safari perguntar.';
+            } else if (gpsState.isEnabled && gpsState.isTracking) {
+                status.textContent = message || 'GPS ativo. Mantenha esta página em primeiro plano.';
+            } else if (gpsState.isEnabled) {
+                status.textContent = message || (gpsState.pendingPosition
+                    ? 'GPS pronto; iniciará junto com o cronômetro.'
+                    : 'GPS pausado. Continue o cronômetro para retomar.');
+            } else if (gpsState.isFinished) {
+                status.textContent = message || 'GPS finalizado. Salve o resultado ou zere o teste para iniciar outra corrida.';
+            } else {
+                status.textContent = message || 'GPS desligado.';
+            }
+
+            updateGpsLiveMetrics(true);
+        }
+
+        function resetGpsRun() {
+            if (gpsState.watchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsState.watchId);
+            }
+            gpsState = {
+                isStarting: false,
+                isEnabled: false,
+                isTracking: false,
+                isFinished: false,
+                watchId: null,
+                pendingPosition: null,
+                lastPosition: null,
+                startedAtEpoch: null,
+                baseMeters: 0,
+                totalMeters: 0,
+                nextSplitMeters: 400,
+                lastSplitElapsedSeconds: 0,
+                lastUiUpdateAt: 0,
+                lastErrorCode: null,
+                pointCount: 0,
+                trackPoints: [],
+                splits: []
+            };
+            updateGpsPanel('GPS desligado.');
+        }
+
+        function pauseGpsTracking() {
+            if (gpsState.watchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsState.watchId);
+                gpsState.watchId = null;
+            }
+            if (gpsState.isTracking) {
+                gpsState.lastPosition = null;
+                gpsState.pendingPosition = null;
+            }
+            gpsState.isTracking = false;
+            if (gpsState.isEnabled) {
+                updateGpsPanel('GPS pausado. Continue o cronômetro para retomar.');
+            }
+        }
+
+        function completeGpsRun(message) {
+            if (gpsState.watchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsState.watchId);
+            }
+            gpsState.watchId = null;
+            gpsState.isStarting = false;
+            gpsState.isEnabled = false;
+            gpsState.isTracking = false;
+            gpsState.isFinished = gpsState.startedAtEpoch !== null;
+            gpsState.pendingPosition = null;
+            gpsState.lastPosition = null;
+            updateGpsPanel(message);
+            updateControlsUI();
+        }
+
+        function getGpsErrorMessage(code) {
+            if (code === 1) {
+                return 'Permissão de localização negada. Autorize o Safari nos Ajustes do iPhone para usar o GPS.';
+            }
+            if (code === 2) {
+                return 'O GPS não encontrou a posição. Vá para uma área aberta e tente novamente.';
+            }
+            if (code === 3) {
+                return 'O GPS demorou demais para responder. Verifique o sinal e tente novamente.';
+            }
+            return 'Não foi possível acessar a localização deste iPhone.';
+        }
+
+        function handleGpsError(error, isStarting = false) {
+            const code = error && Number.isFinite(error.code) ? error.code : 0;
+            const message = getGpsErrorMessage(code);
+
+            if (isStarting) {
+                gpsState.isStarting = false;
+                gpsState.pendingPosition = null;
+                updateGpsPanel(message);
+                showToast(message, 'warning');
+                return;
+            }
+
+            if (code === 1) {
+                completeGpsRun(message);
+            } else {
+                updateGpsPanel(message);
+            }
+            if (gpsState.lastErrorCode !== code) {
+                showToast(message, 'warning');
+            }
+            gpsState.lastErrorCode = code;
+        }
+
+        function appendGpsTrackPoint(point) {
+            const lastPoint = gpsState.trackPoints[gpsState.trackPoints.length - 1];
+            if (lastPoint && distanceBetweenPoints(lastPoint, point) < 3) return;
+            gpsState.trackPoints.push({
+                latitude: point.latitude,
+                longitude: point.longitude
+            });
+            if (gpsState.trackPoints.length > 500) {
+                gpsState.trackPoints = decimateTrack(gpsState.trackPoints, 250);
+            }
+        }
+
+        function recordGpsSplits(previousTotalMeters, segmentMeters, previousElapsed, currentElapsed) {
+            const previousDistance = gpsState.baseMeters + previousTotalMeters;
+            const currentDistance = gpsState.baseMeters + gpsState.totalMeters;
+            while (currentDistance >= gpsState.nextSplitMeters) {
+                const fraction = segmentMeters > 0
+                    ? Math.min(1, Math.max(0, (gpsState.nextSplitMeters - previousDistance) / segmentMeters))
+                    : 1;
+                const crossingElapsed = previousElapsed + (currentElapsed - previousElapsed) * fraction;
+                const splitSeconds = Math.max(0, crossingElapsed - gpsState.lastSplitElapsedSeconds);
+                const split = {
+                    distanceMeters: 400,
+                    totalDistanceMeters: Math.round(gpsState.nextSplitMeters),
+                    elapsedSeconds: splitSeconds,
+                    pace: calculatePaceString(400, splitSeconds)
+                };
+                gpsState.splits.push(split);
+                playBeep('movement');
+                showToast(
+                    `${split.totalDistanceMeters} m • parcial 400 m: ${formatTime(splitSeconds)} • ${split.pace}`,
+                    'success'
+                );
+                gpsState.lastSplitElapsedSeconds = crossingElapsed;
+                gpsState.nextSplitMeters += 400;
+            }
+        }
+
+        function processGpsPosition(position) {
+            if (!gpsState.isEnabled || !gpsState.isTracking) return;
+
+            const latitude = finiteValue(position.coords.latitude);
+            const longitude = finiteValue(position.coords.longitude);
+            const accuracy = finiteValue(position.coords.accuracy);
+            if (latitude === null || longitude === null || accuracy === null
+                || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+                updateGpsPanel('O GPS enviou uma posição inválida; aguardando outra leitura.');
+                return;
+            }
+            if (accuracy > 50) {
+                gpsState.lastPosition = null;
+                updateGpsPanel(`Sinal GPS fraco (precisão ±${Math.round(accuracy)} m); aguardando melhora.`);
+                return;
+            }
+
+            const timestamp = finiteValue(position.timestamp) || Date.now();
+            const current = {
+                latitude,
+                longitude,
+                timestamp,
+                elapsedSeconds: getRunElapsedSeconds()
+            };
+            gpsState.lastErrorCode = null;
+            gpsState.pointCount += 1;
+
+            if (!gpsState.lastPosition) {
+                gpsState.lastPosition = current;
+                appendGpsTrackPoint(current);
+                updateGpsPanel(`GPS ativo · precisão ±${Math.round(accuracy)} m.`);
+                return;
+            }
+
+            const previous = gpsState.lastPosition;
+            const segmentMeters = distanceBetweenPoints(previous, current);
+            const segmentSeconds = (current.timestamp - previous.timestamp) / 1000;
+            gpsState.lastPosition = current;
+
+            if (segmentSeconds <= 0 || segmentSeconds > 60 || segmentMeters / segmentSeconds > 12) {
+                updateGpsPanel('Sinal GPS reposicionando; aguardando uma leitura estável.');
+                return;
+            }
+
+            if (segmentMeters >= 3) {
+                const previousTotalMeters = gpsState.totalMeters;
+                gpsState.totalMeters += segmentMeters;
+                state.count = Math.round(gpsState.baseMeters + gpsState.totalMeters);
+                recordGpsSplits(
+                    previousTotalMeters,
+                    segmentMeters,
+                    previous.elapsedSeconds,
+                    current.elapsedSeconds
+                );
+                appendGpsTrackPoint(current);
+                updateCounterUI();
+                updateControlsUI();
+            }
+
+            updateGpsPanel(`GPS ativo · precisão ±${Math.round(accuracy)} m.`);
+        }
+
+        function startGpsTracking(initialPosition) {
+            if (!gpsState.isEnabled || gpsState.isTracking || state.activeId !== 'corrida') return;
+            if (!navigator.geolocation) {
+                completeGpsRun('Este navegador não oferece acesso ao GPS.');
+                showToast('Este navegador não oferece acesso ao GPS.', 'warning');
+                return;
+            }
+
+            if (gpsState.startedAtEpoch === null) {
+                gpsState.startedAtEpoch = Date.now();
+                gpsState.baseMeters = state.count;
+                gpsState.totalMeters = 0;
+                gpsState.nextSplitMeters = gpsState.baseMeters + 400;
+                gpsState.lastSplitElapsedSeconds = getRunElapsedSeconds();
+            }
+
+            gpsState.isTracking = true;
+            gpsState.lastPosition = null;
+            if (initialPosition) processGpsPosition(initialPosition);
+
+            try {
+                gpsState.watchId = navigator.geolocation.watchPosition(
+                    processGpsPosition,
+                    error => handleGpsError(error),
+                    { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+                );
+                updateGpsPanel('GPS ativo. Mantenha esta página em primeiro plano.');
+            } catch (error) {
+                console.error('Erro ao iniciar o acompanhamento GPS:', error);
+                completeGpsRun('Não foi possível iniciar o acompanhamento GPS. O cronômetro continua sem GPS.');
+                showToast('Não foi possível iniciar o acompanhamento GPS.', 'warning');
+            }
+        }
+
+        function startGpsRun() {
+            if (state.activeId !== 'corrida') return;
+            if (gpsState.isStarting || gpsState.isEnabled) return;
+            if (gpsState.isFinished) {
+                showToast('Salve o resultado ou zere o teste antes de iniciar outra corrida GPS.', 'warning');
+                return;
+            }
+            if (!navigator.geolocation) {
+                const message = 'Este navegador não oferece GPS. Abra o app no Safari usando a página HTTPS.';
+                updateGpsPanel(message);
+                showToast(message, 'warning');
+                return;
+            }
+
+            gpsState.isStarting = true;
+            gpsState.lastErrorCode = null;
+            updateGpsPanel('Solicitando localização. Permita o acesso quando o Safari perguntar.');
+            try {
+                navigator.geolocation.getCurrentPosition(
+                    position => {
+                        if (!gpsState.isStarting || state.activeId !== 'corrida') return;
+                        gpsState.isStarting = false;
+                        gpsState.isEnabled = true;
+                        gpsState.pendingPosition = position;
+                        gpsState.lastErrorCode = null;
+
+                        if (state.isRunning) {
+                            gpsState.pendingPosition = null;
+                            startGpsTracking(position);
+                        } else if (!state.isPreparing) {
+                            startTimer();
+                        } else {
+                            updateGpsPanel('GPS pronto; o acompanhamento começa no início oficial do cronômetro.');
+                        }
+                        updateGpsPanel();
+                    },
+                    error => {
+                        if (gpsState.isStarting) handleGpsError(error, true);
+                    },
+                    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+                );
+            } catch (error) {
+                console.error('Erro ao solicitar localização GPS:', error);
+                gpsState.isStarting = false;
+                updateGpsPanel('Não foi possível solicitar a localização ao Safari.');
+                showToast('Não foi possível solicitar a localização ao Safari.', 'warning');
+            }
+        }
+
+        function stopGpsRun() {
+            if (!gpsState.isEnabled) return;
+            if (state.isRunning || state.isPreparing) pauseTimer();
+            completeGpsRun('Cronômetro pausado e GPS encerrado. Salve o resultado ou zere para iniciar outra corrida.');
+        }
+
         // Seleção de Exercício
         function selectExercise(id, confirmIfRunning = true) {
             if (confirmIfRunning && (state.isRunning || state.isPreparing)) {
                 pauseTimer();
             }
 
+            resetGpsRun();
             state.activeId = id;
             const ex = EXERCISES[id];
 
@@ -1325,12 +1711,15 @@
 
             const extraMetersBar = document.getElementById('extra-meters-bar');
             const runActivityImportPanel = document.getElementById('run-activity-import-panel');
+            const runLiveGpsPanel = document.getElementById('run-live-gps-panel');
             if (id === 'corrida') {
                 extraMetersBar.classList.remove('hidden');
                 runActivityImportPanel.classList.remove('hidden');
+                runLiveGpsPanel.classList.remove('hidden');
             } else {
                 extraMetersBar.classList.add('hidden');
                 runActivityImportPanel.classList.add('hidden');
+                runLiveGpsPanel.classList.add('hidden');
             }
 
             state.isRunning = false;
@@ -1374,6 +1763,10 @@
         // Controle do Cronômetro
         function startTimer() {
             if (state.isRunning || state.isPreparing) return;
+            if (state.activeId === 'corrida' && gpsState.isFinished) {
+                showToast('Salve o resultado ou zere o teste antes de iniciar outra corrida.', 'warning');
+                return;
+            }
             initAudio();
             requestWakeLock();
 
@@ -1444,6 +1837,16 @@
             state.nextMinuteBeepMs = (Math.floor(state.timerElapsedMs / 60000) + 1) * 60000;
             state.lastAnnouncedSecond = Math.ceil(state.timeRemaining);
 
+            if (gpsState.isEnabled) {
+                let initialPosition = gpsState.pendingPosition;
+                gpsState.pendingPosition = null;
+                const positionTimestamp = initialPosition ? finiteValue(initialPosition.timestamp) : null;
+                if (positionTimestamp === null || Date.now() - positionTimestamp > 3000) {
+                    initialPosition = null;
+                }
+                startGpsTracking(initialPosition);
+            }
+
             // Inicia gravação automática se a câmera estiver aberta e a opção marcada
             const autoRec = document.getElementById('auto-record-checkbox')?.checked;
             if (cameraState.isOpen && autoRec && !cameraState.isRecording) {
@@ -1481,6 +1884,7 @@
                     }
                     updateTimerUI();
                     if (state.activeId === 'corrida') updateCounterUI();
+                    if (state.activeId === 'corrida' && gpsState.isTracking) updateGpsLiveMetrics();
                 } else {
                     state.timerElapsedMs = totalDurationMs;
                     state.timerStartedAt = null;
@@ -1513,6 +1917,7 @@
             } catch (e) {}
             state.isRunning = false;
             state.isPreparing = false;
+            pauseGpsTracking();
             cameraState.movementPhase = null;
             cameraState.stablePhase = null;
             cameraState.stableFrames = 0;
@@ -1555,6 +1960,7 @@
             state.timerElapsedMs = 0;
             state.count = 0;
             state.laps = 0;
+            resetGpsRun();
 
             updateStatusBadge('Pronto', 'neutral');
             updateControlsUI();
@@ -1575,6 +1981,10 @@
             state.timerElapsedMs = EXERCISES[state.activeId].duration * 1000;
             state.timerStartedAt = null;
             playBeep('long'); // Apito longo de encerramento ao chegar em 00:00
+
+            if (gpsState.isEnabled || gpsState.isTracking) {
+                completeGpsRun('Teste finalizado. Salve o resultado ou zere para iniciar outra corrida.');
+            }
 
             const target = state.targets[state.activeId];
             const passed = state.count >= target;
@@ -1600,6 +2010,9 @@
             state.isRunning = false;
             state.isPreparing = false;
             state.isFinalized = true;
+            if (gpsState.isEnabled || gpsState.isTracking) {
+                completeGpsRun('Atividade finalizada. Salve o resultado ou zere para iniciar outra corrida.');
+            }
             cameraState.movementPhase = null;
             cameraState.stablePhase = null;
             cameraState.stableFrames = 0;
@@ -1643,6 +2056,19 @@
                     : (state.timeRemaining < ex.duration ? 'Continuar' : 'Iniciar');
                 const hasActivity = !state.isFinalized && (state.timeRemaining < ex.duration || state.count > 0);
                 cameraFinishBtn.classList.toggle('hidden', !hasActivity || state.timeRemaining <= 0);
+            }
+
+            const gpsRestartBlocked = state.activeId === 'corrida' && gpsState.isFinished
+                && !state.isRunning && !state.isPreparing;
+            startBtn.disabled = gpsRestartBlocked;
+            cameraStartBtn.disabled = gpsRestartBlocked;
+            startBtn.classList.toggle('opacity-50', gpsRestartBlocked);
+            startBtn.classList.toggle('cursor-not-allowed', gpsRestartBlocked);
+            cameraStartBtn.classList.toggle('opacity-50', gpsRestartBlocked);
+            cameraStartBtn.classList.toggle('cursor-not-allowed', gpsRestartBlocked);
+            if (gpsRestartBlocked) {
+                startBtnText.textContent = 'Zere para nova corrida';
+                cameraStartBtn.textContent = 'Zere para nova corrida';
             }
         }
 
@@ -1722,6 +2148,10 @@
 
         // Incrementa Repetições ou Volta (400m)
         function incrementRep() {
+            if (state.activeId === 'corrida' && gpsState.isEnabled) {
+                showToast('A distância está sendo calculada pelo GPS. Pare o GPS para corrigir manualmente.', 'warning');
+                return;
+            }
             const ex = EXERCISES[state.activeId];
             const prevCount = state.count;
             const target = state.targets[state.activeId];
@@ -1745,6 +2175,10 @@
         }
 
         function decrementRep() {
+            if (state.activeId === 'corrida' && gpsState.isEnabled) {
+                showToast('A distância está sendo calculada pelo GPS. Pare o GPS para corrigir manualmente.', 'warning');
+                return;
+            }
             if (state.count <= 0) return;
             const ex = EXERCISES[state.activeId];
 
@@ -1763,6 +2197,10 @@
 
         function addExtraMeters(meters) {
             if (state.activeId !== 'corrida' || meters <= 0) return;
+            if (gpsState.isEnabled) {
+                showToast('A distância está sendo calculada pelo GPS. Pare o GPS para corrigir manualmente.', 'warning');
+                return;
+            }
             const prevCount = state.count;
             const target = state.targets.corrida;
             state.count += meters;
@@ -2187,6 +2625,7 @@
             const now = new Date();
             const dateStr = now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
             const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const hasGpsRun = ex.id === 'corrida' && gpsState.startedAtEpoch !== null;
 
             const entry = {
                 id: Date.now(),
@@ -2198,14 +2637,23 @@
                 passed: state.count >= target,
                 elapsedText: formatTime(elapsed),
                 pace: ex.id === 'corrida' ? calculatePaceString(state.count, elapsed) : null,
-                timestamp: `${dateStr} às ${timeStr}`
+                timestamp: hasGpsRun ? formatActivityTimestamp(gpsState.startedAtEpoch) : `${dateStr} às ${timeStr}`,
+                source: hasGpsRun ? 'GPS' : undefined,
+                gpsPointCount: hasGpsRun ? gpsState.pointCount : undefined,
+                track: hasGpsRun ? decimateTrack(gpsState.trackPoints) : undefined,
+                splits: hasGpsRun ? gpsState.splits.map(split => ({ ...split })) : undefined
             };
 
-            state.history.unshift(entry);
+            const updatedHistory = [entry, ...state.history];
             try {
-                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
-            } catch (e) {}
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updatedHistory));
+            } catch (error) {
+                console.error('Erro ao salvar o treino no histórico local:', error);
+                showToast('Não foi possível salvar o treino. Libere espaço no navegador e tente novamente.', 'warning');
+                return;
+            }
 
+            state.history = updatedHistory;
             renderHistory();
             playBeep('goal');
             showToast('Treino salvo no histórico com sucesso!', 'success');
@@ -2268,7 +2716,7 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-sm text-white truncate">${item.exerciseName}</span>
                             <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.source ? 'bg-sky-500/15 text-sky-300' : item.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
-                                ${item.source === 'FIT' ? 'Relógio · FIT' : item.source === 'GPX' ? 'Relógio · GPX' : item.passed ? 'Aprovado' : 'Em Evolução'}
+                                ${item.source === 'FIT' ? 'Relógio · FIT' : item.source === 'GPX' ? 'Relógio · GPX' : item.source === 'GPS' ? 'iPhone · GPS' : item.passed ? 'Aprovado' : 'Em Evolução'}
                             </span>
                         </div>
                         <div class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
@@ -2285,6 +2733,18 @@
                             ${item.maxSpeed != null ? `<span>•</span><span>Vel. máx. ${(item.maxSpeed * 3.6).toFixed(1)} km/h</span>` : ''}
                         </div>
                         ${item.source && item.gpsPointCount >= 2 ? `<div class="text-[10px] text-sky-300 mt-1">Trajeto GPS · ${item.gpsPointCount} pontos</div>${renderRoutePreview(item.track)}` : ''}
+                        ${Array.isArray(item.splits) && item.splits.length ? `
+                            <details class="mt-2 text-[11px] text-slate-300">
+                                <summary class="cursor-pointer text-emerald-300">Parciais de 400 m (${item.splits.length})</summary>
+                                <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                                    ${item.splits.map(split => {
+                                        const splitElapsed = Math.max(0, Number(split.elapsedSeconds) || 0);
+                                        const splitDistance = Math.round(Number(split.totalDistanceMeters) || 400);
+                                        return `<span>${splitDistance} m · ${formatTime(splitElapsed)} · ${calculatePaceString(400, splitElapsed)}</span>`;
+                                    }).join('')}
+                                </div>
+                            </details>
+                        ` : ''}
                     </div>
 
                     <div class="flex items-center gap-3 shrink-0">
