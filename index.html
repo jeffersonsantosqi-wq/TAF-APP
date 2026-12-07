@@ -2008,6 +2008,7 @@
                     : `Tempo encerrado! Resultado: ${state.count} ${EXERCISES[state.activeId].unit}.`,
                 passed ? 'success' : 'info'
             );
+            if (cameraState.isOpen) saveResult();
         }
 
         function finalizeActivity() {
@@ -2034,6 +2035,9 @@
             updateTimerUI();
             updateCounterUI();
             showToast(`Atividade finalizada: ${state.count} ${EXERCISES[state.activeId].unit}.`, 'success');
+            if (state.count > 0 || state.timeRemaining < EXERCISES[state.activeId].duration) {
+                saveResult();
+            }
         }
 
         function finishAndSaveRun() {
