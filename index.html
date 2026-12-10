@@ -3317,7 +3317,8 @@
                 if (cameraState.movementPhase === 'subida') {
                     if (!Number.isFinite(cameraState.abdominalExtreme)) cameraState.abdominalExtreme = metric;
                     cameraState.abdominalExtreme = Math.min(cameraState.abdominalExtreme, metric);
-                    return metric - cameraState.abdominalExtreme >= ABDOMINAL_MIN_EXCURSION_DEGREES
+                    return metric >= pattern.abdominal.deitado
+                        && metric - cameraState.abdominalExtreme >= ABDOMINAL_MIN_EXCURSION_DEGREES
                         ? 'deitado' : 'subida';
                 }
                 cameraState.abdominalExtreme = metric;
