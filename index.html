@@ -428,7 +428,7 @@
                 </div>
 
                 <!-- Barra de Progresso Linear -->
-                <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden mt-4 border border-slate-800 p-0.5">
+                <div id="timer-progress-container" class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden mt-4 border border-slate-800 p-0.5">
                     <div id="progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-200" style="width: 100%"></div>
                 </div>
 
@@ -585,14 +585,23 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <label for="camera-facing-select" class="sr-only">Escolher câmera</label>
-                    <select id="camera-facing-select" onchange="selectCameraFacing(this.value)" class="px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm font-bold focus:outline-none focus:border-amber-500">
-                        <option value="user">Câmera frontal</option>
-                        <option value="environment">Câmera traseira</option>
-                    </select>
+                    <div role="group" aria-label="Escolher exercício" class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Exercício:</span>
+                        <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="barra" onclick="selectExercise('barra')" aria-pressed="true">Barra</button>
+                        <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="abdominal" onclick="selectExercise('abdominal')" aria-pressed="false">Abdominal</button>
+                        <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="sugado" onclick="selectExercise('sugado')" aria-pressed="false">Meio sugado</button>
+                        <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="corrida" onclick="selectExercise('corrida')" aria-pressed="false">Corrida</button>
+                    </div>
+                    <button id="camera-facing-toggle" type="button" onclick="toggleCameraFacing()" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-bold transition flex items-center gap-2" aria-label="Câmera frontal. Alternar para câmera traseira.">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.55-2.6L20 9"/><path d="M18.4 15a7 7 0 0 1-11.55 2.6L4 15"/></svg>
+                        <span id="camera-facing-label">Câmera frontal</span>
+                    </button>
                     <button id="toggle-camera-btn" onclick="toggleCamera()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm uppercase tracking-wide shadow-lg shadow-blue-600/20 transition flex items-center gap-2">
                         <svg id="cam-btn-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
                         <span id="toggle-camera-text">Abrir Câmera</span>
+                    </button>
+                    <button id="free-training-btn" type="button" onclick="toggleFreeTraining()" aria-pressed="false" class="hidden px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm uppercase tracking-wide transition">
+                        Treino livre
                     </button>
                 </div>
             </div>
@@ -924,6 +933,7 @@
             isRunning: false,
             isPreparing: false,
             isFinalized: false,
+            isFreeTraining: false,
             prepRemaining: 5,
             timeRemaining: 60,
             timerInterval: null,
@@ -1733,6 +1743,7 @@
             state.isRunning = false;
             state.isPreparing = false;
             state.isFinalized = false;
+            state.isFreeTraining = false;
             state.prepRemaining = 5;
             state.timeRemaining = ex.duration;
             state.timerElapsedMs = 0;
@@ -1754,7 +1765,53 @@
             updateTimerUI();
             updateCounterUI();
             updateFullscreenCameraControls();
+            updateCameraControlsUI();
+            updateFreeTrainingControl();
             updateExecutionPatternUI();
+        }
+
+        function updateCameraControlsUI() {
+            document.querySelectorAll('.camera-exercise-btn').forEach(button => {
+                const isActive = button.dataset.exercise === state.activeId;
+                button.setAttribute('aria-pressed', String(isActive));
+                button.className = isActive
+                    ? 'camera-exercise-btn rounded-lg border border-amber-500/60 bg-amber-500/15 text-amber-300 px-2.5 py-2 text-[11px] font-bold transition'
+                    : 'camera-exercise-btn rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-2 text-[11px] font-bold transition';
+            });
+
+            const facingLabel = cameraState.facingMode === 'user' ? 'Câmera frontal' : 'Câmera traseira';
+            const nextFacingLabel = cameraState.facingMode === 'user' ? 'câmera traseira' : 'câmera frontal';
+            const facingButton = document.getElementById('camera-facing-toggle');
+            if (facingButton) {
+                document.getElementById('camera-facing-label').textContent = facingLabel;
+                facingButton.setAttribute('aria-label', `${facingLabel}. Alternar para ${nextFacingLabel}.`);
+            }
+        }
+
+        function updateFreeTrainingControl() {
+            const button = document.getElementById('free-training-btn');
+            const isAvailable = state.activeId === 'abdominal' || state.activeId === 'sugado';
+            button.setAttribute('aria-pressed', String(state.isFreeTraining));
+            button.className = state.isFreeTraining
+                ? 'px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-bold text-xs sm:text-sm uppercase tracking-wide transition'
+                : 'px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs sm:text-sm uppercase tracking-wide transition';
+            button.classList.toggle('hidden', !isAvailable);
+        }
+
+        function toggleFreeTraining() {
+            if (state.activeId !== 'abdominal' && state.activeId !== 'sugado') return;
+            if (state.isRunning || state.isPreparing) {
+                showToast('Pause o cronômetro antes de alterar o modo de treino.', 'warning');
+                return;
+            }
+
+            state.isFreeTraining = !state.isFreeTraining;
+            resetTimer();
+            updateFreeTrainingControl();
+            showToast(
+                state.isFreeTraining ? 'Treino livre ativado.' : 'Treino com tempo regulamentar ativado.',
+                'info'
+            );
         }
 
         function updateTarget(val) {
@@ -1779,9 +1836,9 @@
             requestWakeLock();
 
             const ex = EXERCISES[state.activeId];
-            if (state.isFinalized || state.timeRemaining <= 0) {
+            if (state.isFinalized || (!state.isFreeTraining && state.timeRemaining <= 0)) {
                 state.isFinalized = false;
-                state.timeRemaining = ex.duration;
+                state.timeRemaining = state.isFreeTraining ? 0 : ex.duration;
                 state.timerElapsedMs = 0;
                 state.count = 0;
                 state.laps = 0;
@@ -1789,9 +1846,11 @@
             }
 
             const usePrep = document.getElementById('prep-checkbox').checked;
-            const isFreshStart = state.timeRemaining === ex.duration;
+            const isFreshStart = state.isFreeTraining
+                ? state.timerElapsedMs === 0
+                : state.timeRemaining === ex.duration;
 
-            if (usePrep && isFreshStart) {
+            if (!state.isFreeTraining && usePrep && isFreshStart) {
                 state.isPreparing = true;
                 state.prepRemaining = 5;
                 document.getElementById('prep-banner').classList.remove('hidden');
@@ -1838,7 +1897,9 @@
             state.timerStartedAt = performance.now();
             const ex = EXERCISES[state.activeId];
             const target = Math.max(1, parseInt(state.targets[ex.id], 10) || ex.defaultTarget);
-            const beepIntervalMs = ex.movementBeep ? (ex.duration * 1000) / target : null;
+            const beepIntervalMs = !state.isFreeTraining && ex.movementBeep
+                ? (ex.duration * 1000) / target
+                : null;
             state.nextExerciseBeepMs = beepIntervalMs
                 ? (Math.floor(state.timerElapsedMs / beepIntervalMs) + 1) * beepIntervalMs
                 : null;
@@ -1865,7 +1926,9 @@
                 const now = performance.now();
                 const elapsedMs = state.timerElapsedMs + now - state.timerStartedAt;
                 const totalDurationMs = ex.duration * 1000;
-                state.timeRemaining = Math.max(0, (totalDurationMs - elapsedMs) / 1000);
+                state.timeRemaining = state.isFreeTraining
+                    ? elapsedMs / 1000
+                    : Math.max(0, (totalDurationMs - elapsedMs) / 1000);
 
                 if (state.nextExerciseBeepMs !== null && elapsedMs >= state.nextExerciseBeepMs) {
                     playBeep('movement');
@@ -1874,17 +1937,17 @@
                     } while (state.nextExerciseBeepMs <= elapsedMs);
                 }
 
-                if (state.timeRemaining > 0) {
+                if (state.isFreeTraining || state.timeRemaining > 0) {
                     const remainingSecond = Math.ceil(state.timeRemaining);
                     if (remainingSecond !== state.lastAnnouncedSecond) {
                         state.lastAnnouncedSecond = remainingSecond;
-                        if (!ex.movementBeep && remainingSecond <= 3) {
+                        if (!state.isFreeTraining && !ex.movementBeep && remainingSecond <= 3) {
                             playBeep('urgent');
-                        } else if (!ex.movementBeep && remainingSecond <= 10) {
+                        } else if (!state.isFreeTraining && !ex.movementBeep && remainingSecond <= 10) {
                             playBeep('warning');
                         }
                     }
-                    if (state.activeId === 'corrida' && elapsedMs >= state.nextMinuteBeepMs) {
+                    if (!state.isFreeTraining && state.activeId === 'corrida' && elapsedMs >= state.nextMinuteBeepMs) {
                         playBeep('minute');
                         do {
                             state.nextMinuteBeepMs += 60000;
@@ -1905,12 +1968,14 @@
             if (!state.isRunning || state.timerStartedAt === null) return;
 
             const ex = EXERCISES[state.activeId];
-            state.timerElapsedMs = Math.min(
-                ex.duration * 1000,
-                state.timerElapsedMs + performance.now() - state.timerStartedAt
-            );
+            const elapsedMs = state.timerElapsedMs + performance.now() - state.timerStartedAt;
+            state.timerElapsedMs = state.isFreeTraining
+                ? elapsedMs
+                : Math.min(ex.duration * 1000, elapsedMs);
             state.timerStartedAt = null;
-            state.timeRemaining = Math.max(0, ex.duration - state.timerElapsedMs / 1000);
+            state.timeRemaining = state.isFreeTraining
+                ? state.timerElapsedMs / 1000
+                : Math.max(0, ex.duration - state.timerElapsedMs / 1000);
         }
 
         function pauseTimer() {
@@ -1964,7 +2029,7 @@
             document.getElementById('prep-banner').classList.add('hidden');
 
             const ex = EXERCISES[state.activeId];
-            state.timeRemaining = ex.duration;
+            state.timeRemaining = state.isFreeTraining ? 0 : ex.duration;
             state.timerElapsedMs = 0;
             state.count = 0;
             state.laps = 0;
@@ -2035,7 +2100,10 @@
             updateTimerUI();
             updateCounterUI();
             showToast(`Atividade finalizada: ${state.count} ${EXERCISES[state.activeId].unit}.`, 'success');
-            if (state.count > 0 || state.timeRemaining < EXERCISES[state.activeId].duration) {
+            const hasElapsed = state.isFreeTraining
+                ? state.timeRemaining > 0
+                : state.timeRemaining < EXERCISES[state.activeId].duration;
+            if (state.count > 0 || hasElapsed) {
                 saveResult();
             }
         }
@@ -2092,6 +2160,9 @@
             const cameraPauseBtn = document.getElementById('camera-pause-btn');
             const cameraFinishBtn = document.getElementById('camera-finish-btn');
             const ex = EXERCISES[state.activeId];
+            const hasElapsed = state.isFreeTraining
+                ? state.timeRemaining > 0
+                : state.timeRemaining < ex.duration;
 
             if (state.isRunning || state.isPreparing) {
                 startBtn.classList.add('hidden');
@@ -2104,14 +2175,14 @@
                 startBtn.classList.remove('hidden');
                 startBtnText.textContent = state.isFinalized
                     ? 'Reiniciar'
-                    : ((state.timeRemaining < ex.duration && state.timeRemaining > 0) ? 'Continuar' : 'Iniciar');
+                    : (hasElapsed ? 'Continuar' : 'Iniciar');
                 cameraPauseBtn.classList.add('hidden');
                 cameraStartBtn.classList.remove('hidden');
-                cameraStartBtn.textContent = state.isFinalized || state.timeRemaining <= 0
+                cameraStartBtn.textContent = state.isFinalized || (!state.isFreeTraining && state.timeRemaining <= 0)
                     ? 'Reiniciar'
-                    : (state.timeRemaining < ex.duration ? 'Continuar' : 'Iniciar');
-                const hasActivity = !state.isFinalized && (state.timeRemaining < ex.duration || state.count > 0);
-                cameraFinishBtn.classList.toggle('hidden', !hasActivity || state.timeRemaining <= 0);
+                    : (hasElapsed ? 'Continuar' : 'Iniciar');
+                const hasActivity = !state.isFinalized && (hasElapsed || state.count > 0);
+                cameraFinishBtn.classList.toggle('hidden', !hasActivity || (!state.isFreeTraining && state.timeRemaining <= 0));
             }
 
             const gpsRestartBlocked = state.activeId === 'corrida' && gpsState.isFinished
@@ -2129,10 +2200,10 @@
 
             const hasStartedRun = (state.isRunning && !state.isPreparing)
                 || state.count > 0
-                || state.timeRemaining < ex.duration;
+                || hasElapsed;
             const canFinish = state.activeId === 'corrida'
                 ? hasStartedRun && !state.isFinalized
-                : (state.isRunning || state.isPreparing || state.count > 0 || state.timeRemaining < ex.duration)
+                : (state.isRunning || state.isPreparing || state.count > 0 || hasElapsed)
                     && !state.isFinalized;
             finishBtn.classList.toggle(
                 'hidden',
@@ -2171,6 +2242,7 @@
             const hudDisplay = document.getElementById('hud-timer-display');
             const hudStatus = document.getElementById('hud-status-label');
             const progressBar = document.getElementById('progress-bar');
+            const progressContainer = document.getElementById('timer-progress-container');
             const elapsedLabel = document.getElementById('elapsed-label');
             const ex = EXERCISES[state.activeId];
 
@@ -2190,17 +2262,20 @@
 
             const formatted = formatTime(state.timeRemaining, true);
             display.textContent = formatted;
+            progressContainer.classList.toggle('hidden', state.isFreeTraining);
             if (hudDisplay) {
                 hudDisplay.textContent = formatted;
-                hudStatus.textContent = state.isRunning ? 'Executando' : 'Cronômetro';
+                hudStatus.textContent = state.isFreeTraining
+                    ? 'Treino livre'
+                    : (state.isRunning ? 'Executando' : 'Cronômetro');
             }
 
             // Destaca o cronômetro em vermelho nos últimos 10 segundos
-            if (state.isRunning && state.timeRemaining <= 10 && state.timeRemaining > 0) {
+            if (!state.isFreeTraining && state.isRunning && state.timeRemaining <= 10 && state.timeRemaining > 0) {
                 display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-red-500 select-none tabular-nums';
                 if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-red-500 tabular-nums leading-none';
                 progressBar.className = 'h-full bg-red-500 rounded-full transition-all duration-200';
-            } else if (state.timeRemaining === 0) {
+            } else if (!state.isFreeTraining && state.timeRemaining === 0) {
                 display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-slate-400 select-none tabular-nums';
                 if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-slate-400 tabular-nums leading-none';
                 progressBar.className = 'h-full bg-slate-600 rounded-full transition-all duration-200';
@@ -2210,10 +2285,10 @@
                 progressBar.className = 'h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-200';
             }
 
-            const pct = (state.timeRemaining / ex.duration) * 100;
+            const pct = state.isFreeTraining ? 100 : (state.timeRemaining / ex.duration) * 100;
             progressBar.style.width = `${pct}%`;
 
-            const elapsed = ex.duration - state.timeRemaining;
+            const elapsed = state.isFreeTraining ? state.timeRemaining : ex.duration - state.timeRemaining;
             elapsedLabel.textContent = `Decorrido: ${formatTime(elapsed)}`;
         }
 
@@ -2686,7 +2761,9 @@
         function saveResult() {
             const ex = EXERCISES[state.activeId];
             const target = state.targets[state.activeId];
-            const elapsed = ex.duration - state.timeRemaining;
+            const elapsed = state.isFreeTraining
+                ? state.timeRemaining
+                : ex.duration - state.timeRemaining;
 
             if (state.count === 0 && elapsed === 0) {
                 showToast('Inicie o treino ou registre repetições antes de salvar.', 'warning');
@@ -3710,6 +3787,11 @@
             updateFullscreenCameraControls();
         }
 
+        async function toggleCameraFacing() {
+            const nextFacing = cameraState.facingMode === 'user' ? 'environment' : 'user';
+            await selectCameraFacing(nextFacing);
+        }
+
         async function toggleCamera() {
             if (cameraState.isOpen) {
                 await closeCamera();
@@ -3863,7 +3945,7 @@
                 pill.textContent = 'Ativa';
                 pill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
 
-                document.getElementById('camera-facing-select').value = cameraState.facingMode;
+                updateCameraControlsUI();
 
                 updateTimerUI();
                 updateCounterUI();
@@ -3937,13 +4019,12 @@
         async function selectCameraFacing(facingMode) {
             if (!['user', 'environment'].includes(facingMode)) return;
             if (cameraState.isRecording) {
-                document.getElementById('camera-facing-select').value = cameraState.facingMode;
                 showToast('Pare a gravação antes de trocar a câmera.', 'warning');
                 return;
             }
             cameraState.facingMode = facingMode;
             cameraState.selectedDeviceId = null;
-            document.getElementById('camera-facing-select').value = facingMode;
+            updateCameraControlsUI();
             updateFullscreenCameraControls();
             if (cameraState.isOpen) {
                 await openCamera();
