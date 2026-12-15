@@ -280,6 +280,10 @@
 
             <!-- Controle de Áudio / Voz -->
             <div class="flex items-center gap-2">
+            <button onclick="openTutorial()" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-amber-400 hover:bg-slate-700 transition flex items-center gap-1.5" type="button" title="Abrir tutorial da plataforma" aria-label="Abrir tutorial da plataforma">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a3 3 0 1 1 4.5 2.6c-.9.5-1.9 1.2-1.9 2.4"/><path d="M12 17h.01"/></svg>
+                <span class="text-xs font-bold hidden sm:inline">Tutorial</span>
+            </button>
             <button id="theme-toggle-btn" onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-amber-400 hover:bg-slate-700 transition" type="button" aria-label="Ativar modo claro" aria-pressed="false" title="Ativar modo claro">
                 <svg id="theme-light-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="4"/>
@@ -333,9 +337,61 @@
     <!-- Conteúdo Principal -->
     <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 flex flex-col gap-6">
 
-        <!-- 2. Seleção dos 4 Exercícios Oficiais -->
+        <section id="tutorial-section" class="bg-pmma-card border border-pmma-border rounded-3xl p-5 sm:p-6 shadow-xl scroll-mt-28">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-extrabold text-lg text-white">Tutorial da Plataforma</h2>
+                    <p class="text-xs text-slate-400">Guia ilustrado para usar os exercícios, a câmera e o histórico.</p>
+                </div>
+                <button onclick="toggleTutorial()" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold" type="button">
+                    <span id="tutorial-toggle-text">Ocultar tutorial</span>
+                </button>
+            </div>
+            <div id="tutorial-content" class="grid gap-3">
+                <details open class="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+                    <summary class="cursor-pointer px-4 py-3 font-bold text-sm text-white">1. Escolha o exercício e configure a meta</summary>
+                    <div class="px-4 pb-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                        <div class="rounded-xl border border-amber-500/30 bg-slate-950/70 p-3">
+                            <div class="flex gap-2 flex-wrap"><span class="rounded-lg bg-amber-500/15 px-2 py-1 text-amber-300">Barra Fixa</span><span class="rounded-lg bg-amber-500/15 px-2 py-1 text-amber-300">Estática</span></div>
+                            <div class="mt-3 flex items-center gap-2"><span class="rounded-lg bg-slate-800 px-3 py-2">Meta</span><span class="text-amber-400">→</span><span class="rounded-lg bg-emerald-500 px-3 py-2 font-black text-slate-950">Iniciar</span></div>
+                        </div>
+                        <p>Selecione Barra Fixa, Barra Estática, Abdominal, Meio Sugado ou Corrida. Ajuste a meta e, se desejar, use a preparação de cinco segundos antes de começar.</p>
+                    </div>
+                </details>
+                <details class="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+                    <summary class="cursor-pointer px-4 py-3 font-bold text-sm text-white">2. Cronômetro e contador</summary>
+                    <div class="px-4 pb-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                        <div class="rounded-xl border border-slate-700 bg-slate-950/70 p-4 text-center"><div class="font-mono text-3xl font-black">00:23:12</div><div class="mt-3 inline-flex gap-2"><span class="rounded-lg bg-slate-800 px-3 py-2">-1</span><span class="rounded-lg bg-blue-600 px-4 py-2 font-black text-white">+1 REPETIÇÃO</span></div></div>
+                        <p><strong>Pausar</strong> suspende o cronômetro; <strong>Zerar</strong> reinicia o exercício. Os botões +1 e -1 permitem ajustar a contagem manualmente.</p>
+                    </div>
+                </details>
+                <details class="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+                    <summary class="cursor-pointer px-4 py-3 font-bold text-sm text-white">3. Câmera e contagem automática</summary>
+                    <div class="px-4 pb-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                        <div class="rounded-xl border border-cyan-500/30 bg-slate-950/70 p-4 text-center"><div class="mx-auto h-24 w-16 border-x-2 border-cyan-300 relative"><span class="absolute -top-2 left-1/2 -translate-x-1/2 h-5 w-5 rounded-full border-2 border-cyan-300"></span><span class="absolute top-7 -left-3 w-8 h-1 bg-cyan-300"></span><span class="absolute top-7 -right-3 w-8 h-1 bg-cyan-300"></span></div><p class="mt-2 text-[10px] font-bold text-cyan-300">ENQUADRE O EXECUTANTE</p></div>
+                        <p>Abra a câmera e permita o acesso. Use visão frontal para Barra Fixa/Estática e lateral para Abdominal/Meio Sugado. Ative a contagem automática. A câmera precisa de HTTPS e boa iluminação.</p>
+                    </div>
+                </details>
+                <details class="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+                    <summary class="cursor-pointer px-4 py-3 font-bold text-sm text-white">4. Barra estática: posição e falhas</summary>
+                    <div class="px-4 pb-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                        <div class="rounded-xl border border-red-500/20 bg-slate-950/70 p-4"><div class="h-1.5 bg-amber-400 mb-3"></div><div class="mx-auto h-20 w-12 border-x-2 border-emerald-400 relative"><span class="absolute -top-1 left-1/2 -translate-x-1/2 h-5 w-5 rounded-full border-2 border-emerald-400"></span></div><p class="text-center text-[10px] text-emerald-300">CORPO VERTICAL • 15s MÍNIMO</p></div>
+                        <p>Mantenha os cotovelos flexionados, corpo vertical, pernas estendidas e queixo acima da barra, sem tocá-la. Há um bip a cada cinco segundos; encerre ao ceder ou descumprir um critério. A câmera só estima cotovelos, pernas e alinhamento: ela não detecta com segurança toque na barra/apoio, pedalada, kipping/Butterfly ou extensão do pescoço. Confira esses critérios no vídeo.</p>
+                    </div>
+                </details>
+                <details class="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
+                    <summary class="cursor-pointer px-4 py-3 font-bold text-sm text-white">5. Gravar e revisar no histórico</summary>
+                    <div class="px-4 pb-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                        <div class="rounded-xl border border-violet-500/30 bg-slate-950/70 p-3"><div class="aspect-video rounded-lg bg-black border border-slate-700 flex items-center justify-center"><span class="h-10 w-10 rounded-full border border-violet-400 text-violet-300 flex items-center justify-center text-lg">▶</span></div><div class="mt-2 h-1.5 bg-slate-800 rounded"><div class="w-1/3 h-full bg-violet-400 rounded"></div></div></div>
+                        <p>Ative a gravação automática ou use Gravar Agora. Ao parar, salve o treino. No histórico, abra a reprodução; se houver erro detectado, clique nele para ir ao instante correspondente. O vídeo fica armazenado neste navegador.</p>
+                    </div>
+                </details>
+            </div>
+        </section>
+
+        <!-- 2. Seleção dos exercícios oficiais -->
         <section aria-label="Seleção de Exercício">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 <!-- Barra Fixa -->
                 <button onclick="selectExercise('barra')" id="tab-barra" class="exercise-tab flex flex-col items-start p-3.5 rounded-2xl border transition-all text-left relative overflow-hidden">
                     <div class="flex items-center justify-between w-full mb-1.5">
@@ -345,7 +401,16 @@
                         <span class="text-[11px] font-mono font-bold text-slate-400">01:00</span>
                     </div>
                     <span class="font-bold text-sm text-white leading-tight">Barra Fixa</span>
-                    <span class="text-[11px] text-slate-400 mt-0.5">ou Estática</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">Flexões dinâmicas</span>
+                </button>
+
+                <button onclick="selectExercise('estatica')" id="tab-estatica" class="exercise-tab flex flex-col items-start p-3.5 rounded-2xl border transition-all text-left relative overflow-hidden">
+                    <div class="flex items-center justify-between w-full mb-1.5">
+                        <span class="p-1.5 rounded-lg bg-slate-800/80 text-amber-400"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M12 6v12"/><circle cx="12" cy="6" r="2"/></svg></span>
+                        <span class="text-[11px] font-mono font-bold text-slate-400">15s+</span>
+                    </div>
+                    <span class="font-bold text-sm text-white leading-tight">Barra Estática</span>
+                    <span class="text-[11px] text-slate-400 mt-0.5">Sustentação feminina</span>
                 </button>
 
                 <!-- Abdominal Remador -->
@@ -588,6 +653,7 @@
                     <div role="group" aria-label="Escolher exercício" class="flex flex-wrap items-center gap-1.5">
                         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Exercício:</span>
                         <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="barra" onclick="selectExercise('barra')" aria-pressed="true">Barra</button>
+                        <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="estatica" onclick="selectExercise('estatica')" aria-pressed="false">Estática</button>
                         <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="abdominal" onclick="selectExercise('abdominal')" aria-pressed="false">Abdominal</button>
                         <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="sugado" onclick="selectExercise('sugado')" aria-pressed="false">Meio sugado</button>
                         <button type="button" class="camera-exercise-btn rounded-lg border px-2.5 py-2 text-[11px] font-bold transition" data-exercise="corrida" onclick="selectExercise('corrida')" aria-pressed="false">Corrida</button>
@@ -659,7 +725,7 @@
                     <span id="pose-confidence" class="text-[11px] text-slate-500">Pose aguardando</span>
                 </div>
                 <p class="px-1 text-[11px] leading-relaxed text-slate-500">
-                    Mantenha somente o executante no enquadramento e o fundo livre. Para a câmera: barra fixa de frente; abdominal remador e meio sugado de lado. Desvios de execução não invalidam a repetição; a contagem exige que o ciclo completo seja detectado.
+                    Mantenha somente o executante no enquadramento. Barra fixa e estática: câmera frontal; abdominal e meio sugado: câmera lateral. Na barra estática, a câmera acompanha cotovelos, pernas e alinhamento corporal quando visíveis; a análise é auxiliar e não substitui a conferência oficial.
                 </p>
 
                 <div class="flex flex-col gap-2.5 bg-slate-900/90 px-3.5 py-3 rounded-xl border border-slate-800">
@@ -687,6 +753,7 @@
                     <div id="camera-fullscreen-toolbar" class="absolute z-30 items-center gap-2">
                         <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto rounded-xl bg-slate-950/80 p-1.5">
                             <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="barra" onclick="selectFullscreenExercise('barra')" aria-pressed="true">Barra</button>
+                            <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="estatica" onclick="selectFullscreenExercise('estatica')" aria-pressed="false">Estática</button>
                             <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="abdominal" onclick="selectFullscreenExercise('abdominal')" aria-pressed="false">Abdominal</button>
                             <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="sugado" onclick="selectFullscreenExercise('sugado')" aria-pressed="false">Meio sugado</button>
                             <button type="button" class="fullscreen-exercise-btn shrink-0 rounded-lg border border-slate-600 px-2.5 py-2 text-[11px] font-bold text-white" data-exercise="corrida" onclick="selectFullscreenExercise('corrida')" aria-pressed="false">Corrida</button>
@@ -791,7 +858,7 @@
                     <video id="replay-video" controls playsinline class="w-full aspect-video bg-black rounded-xl border border-slate-800"></video>
                     <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                         <h5 class="text-xs font-bold text-amber-300">Critério de contagem</h5>
-                        <p class="text-[10px] text-slate-500 mt-2">A repetição é contabilizada quando o ciclo completo é detectado. Desvios de execução não anulam a contagem.</p>
+                        <p class="text-[10px] text-slate-500 mt-2">A repetição é contabilizada quando o ciclo completo é detectado. Na barra estática, confira também os alertas de postura e os pontos marcados no histórico.</p>
                     </div>
                     <p class="text-[11px] text-slate-400">Revise o vídeo em câmera lenta para acompanhar a execução.</p>
                 </div>
@@ -829,13 +896,24 @@
         const EXERCISES = {
             barra: {
                 id: 'barra',
-                name: 'Barra Fixa / Estática',
-                desc: 'Execução máxima em 1 minuto (60s) ou isometria',
+                name: 'Barra Fixa',
+                desc: 'Flexão dinâmica de braços em barra fixa. Execução máxima em 1 minuto (60s).',
                 duration: 60,
                 defaultTarget: 6,
                 unit: 'reps',
                 step: 1,
                 btnLabel: '+1 REPETIÇÃO'
+            },
+            estatica: {
+                id: 'estatica',
+                name: 'Barra Estática',
+                desc: 'Flexão estática de braços em barra fixa (candidatas do sexo feminino). Sustente os cotovelos flexionados, corpo vertical, pernas estendidas e queixo acima da barra por pelo menos 15 segundos.',
+                duration: 15,
+                isStatic: true,
+                defaultTarget: 15,
+                unit: 'segundos',
+                step: 1,
+                btnLabel: 'Encerrar teste'
             },
             abdominal: {
                 id: 'abdominal',
@@ -979,6 +1057,13 @@
             recordedChunks: [],
             isRecording: false,
             replayUrl: null,
+            replayBlob: null,
+            replayMime: 'video/webm',
+            recordingStartedAt: null,
+            pendingRecordingCallback: null,
+            staticErrors: [],
+            isInvalidStatic: false,
+            staticInvalidFrames: 0,
             fullscreenFallback: false,
             pose: null,
             poseFrameId: null,
@@ -1000,6 +1085,85 @@
         // Wake Lock API: mantém a tela do dispositivo ligada durante o treino
         let wakeLock = null;
         let audioCtx = null;
+
+        function openTutorial() {
+            const section = document.getElementById('tutorial-section');
+            document.getElementById('tutorial-content').classList.remove('hidden');
+            document.getElementById('tutorial-toggle-text').textContent = 'Ocultar tutorial';
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function toggleTutorial() {
+            const content = document.getElementById('tutorial-content');
+            const hidden = content.classList.toggle('hidden');
+            document.getElementById('tutorial-toggle-text').textContent = hidden ? 'Mostrar tutorial' : 'Ocultar tutorial';
+        }
+
+        function openHistoryVideoDb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB indisponível'));
+                    return;
+                }
+                const request = indexedDB.open('taf-pmma-videos', 1);
+                request.onupgradeneeded = () => {
+                    if (!request.result.objectStoreNames.contains('videos')) {
+                        request.result.createObjectStore('videos', { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function saveHistoryVideo(videoId, blob, mimeType) {
+            if (!blob) return false;
+            try {
+                const db = await openHistoryVideoDb();
+                await new Promise((resolve, reject) => {
+                    const transaction = db.transaction('videos', 'readwrite');
+                    transaction.objectStore('videos').put({ id: videoId, blob, mimeType });
+                    transaction.oncomplete = resolve;
+                    transaction.onerror = () => reject(transaction.error);
+                });
+                db.close();
+                return true;
+            } catch (error) {
+                console.warn('Não foi possível guardar o vídeo no histórico:', error);
+                return false;
+            }
+        }
+
+        async function getHistoryVideo(videoId) {
+            const db = await openHistoryVideoDb();
+            return new Promise((resolve, reject) => {
+                const request = db.transaction('videos', 'readonly').objectStore('videos').get(videoId);
+                request.onsuccess = () => {
+                    db.close();
+                    resolve(request.result || null);
+                };
+                request.onerror = () => {
+                    db.close();
+                    reject(request.error);
+                };
+            });
+        }
+
+        async function deleteHistoryVideo(videoId) {
+            if (!videoId) return;
+            try {
+                const db = await openHistoryVideoDb();
+                await new Promise((resolve, reject) => {
+                    const transaction = db.transaction('videos', 'readwrite');
+                    transaction.objectStore('videos').delete(videoId);
+                    transaction.oncomplete = resolve;
+                    transaction.onerror = () => reject(transaction.error);
+                });
+                db.close();
+            } catch (error) {
+                console.warn('Não foi possível remover o vídeo do histórico:', error);
+            }
+        }
 
         function initApp() {
             loadPersistedData();
@@ -1725,7 +1889,8 @@
             document.getElementById('target-unit').textContent = ex.unit;
             document.getElementById('main-rep-btn-text').textContent = ex.btnLabel;
             document.getElementById('counter-label').textContent =
-                id === 'corrida' ? 'Distância Acumulada' : 'Repetições Concluídas';
+                id === 'corrida' ? 'Distância Acumulada'
+                    : (ex.isStatic ? 'Tempo de Sustentação' : 'Repetições Concluídas');
 
             const extraMetersBar = document.getElementById('extra-meters-bar');
             const runActivityImportPanel = document.getElementById('run-activity-import-panel');
@@ -1745,7 +1910,7 @@
             state.isFinalized = false;
             state.isFreeTraining = false;
             state.prepRemaining = 5;
-            state.timeRemaining = ex.duration;
+            state.timeRemaining = ex.isStatic ? 0 : ex.duration;
             state.timerElapsedMs = 0;
             state.timerStartedAt = null;
             state.count = 0;
@@ -1759,6 +1924,9 @@
             cameraState.abdominalExtreme = null;
             cameraState.lastValidPoseAt = 0;
             cameraState.lastCountAt = 0;
+            cameraState.staticErrors = [];
+            cameraState.isInvalidStatic = false;
+            cameraState.staticInvalidFrames = 0;
 
             updateStatusBadge('Pronto', 'neutral');
             updateControlsUI();
@@ -1838,7 +2006,7 @@
             const ex = EXERCISES[state.activeId];
             if (state.isFinalized || (!state.isFreeTraining && state.timeRemaining <= 0)) {
                 state.isFinalized = false;
-                state.timeRemaining = state.isFreeTraining ? 0 : ex.duration;
+                state.timeRemaining = (state.isFreeTraining || ex.isStatic) ? 0 : ex.duration;
                 state.timerElapsedMs = 0;
                 state.count = 0;
                 state.laps = 0;
@@ -1846,7 +2014,7 @@
             }
 
             const usePrep = document.getElementById('prep-checkbox').checked;
-            const isFreshStart = state.isFreeTraining
+            const isFreshStart = state.isFreeTraining || ex.isStatic
                 ? state.timerElapsedMs === 0
                 : state.timeRemaining === ex.duration;
 
@@ -1896,6 +2064,11 @@
             updateTimerUI();
             state.timerStartedAt = performance.now();
             const ex = EXERCISES[state.activeId];
+            if (ex.isStatic) {
+                cameraState.staticErrors = [];
+                cameraState.isInvalidStatic = false;
+                cameraState.staticInvalidFrames = 0;
+            }
             const target = Math.max(1, parseInt(state.targets[ex.id], 10) || ex.defaultTarget);
             const beepIntervalMs = !state.isFreeTraining && ex.movementBeep
                 ? (ex.duration * 1000) / target
@@ -1903,8 +2076,9 @@
             state.nextExerciseBeepMs = beepIntervalMs
                 ? (Math.floor(state.timerElapsedMs / beepIntervalMs) + 1) * beepIntervalMs
                 : null;
+            state.nextStaticBeepMs = ex.isStatic ? 5000 : null;
             state.nextMinuteBeepMs = (Math.floor(state.timerElapsedMs / 60000) + 1) * 60000;
-            state.lastAnnouncedSecond = Math.ceil(state.timeRemaining);
+            state.lastAnnouncedSecond = ex.isStatic ? 0 : Math.ceil(state.timeRemaining);
 
             if (gpsState.isEnabled) {
                 let initialPosition = gpsState.pendingPosition;
@@ -1926,9 +2100,21 @@
                 const now = performance.now();
                 const elapsedMs = state.timerElapsedMs + now - state.timerStartedAt;
                 const totalDurationMs = ex.duration * 1000;
-                state.timeRemaining = state.isFreeTraining
-                    ? elapsedMs / 1000
-                    : Math.max(0, (totalDurationMs - elapsedMs) / 1000);
+                if (ex.isStatic) {
+                    state.timeRemaining = elapsedMs / 1000;
+                    state.count = Math.floor(elapsedMs / 1000);
+                } else {
+                    state.timeRemaining = state.isFreeTraining
+                        ? elapsedMs / 1000
+                        : Math.max(0, (totalDurationMs - elapsedMs) / 1000);
+                }
+
+                if (ex.isStatic && state.nextStaticBeepMs !== null && elapsedMs >= state.nextStaticBeepMs) {
+                    playBeep('movement');
+                    do {
+                        state.nextStaticBeepMs += 5000;
+                    } while (state.nextStaticBeepMs <= elapsedMs);
+                }
 
                 if (state.nextExerciseBeepMs !== null && elapsedMs >= state.nextExerciseBeepMs) {
                     playBeep('movement');
@@ -1954,6 +2140,7 @@
                         } while (state.nextMinuteBeepMs <= elapsedMs);
                     }
                     updateTimerUI();
+                    if (ex.isStatic) updateCounterUI();
                     if (state.activeId === 'corrida') updateCounterUI();
                     if (state.activeId === 'corrida' && gpsState.isTracking) updateGpsLiveMetrics();
                 } else {
@@ -1969,13 +2156,16 @@
 
             const ex = EXERCISES[state.activeId];
             const elapsedMs = state.timerElapsedMs + performance.now() - state.timerStartedAt;
-            state.timerElapsedMs = state.isFreeTraining
+            state.timerElapsedMs = ex.isStatic
                 ? elapsedMs
-                : Math.min(ex.duration * 1000, elapsedMs);
+                : (state.isFreeTraining ? elapsedMs : Math.min(ex.duration * 1000, elapsedMs));
             state.timerStartedAt = null;
-            state.timeRemaining = state.isFreeTraining
+            state.timeRemaining = ex.isStatic
                 ? state.timerElapsedMs / 1000
-                : Math.max(0, ex.duration - state.timerElapsedMs / 1000);
+                : (state.isFreeTraining
+                    ? state.timerElapsedMs / 1000
+                    : Math.max(0, ex.duration - state.timerElapsedMs / 1000));
+            if (ex.isStatic) state.count = Math.floor(state.timerElapsedMs / 1000);
         }
 
         function pauseTimer() {
@@ -2026,10 +2216,13 @@
             cameraState.abdominalExtreme = null;
             cameraState.lastValidPoseAt = 0;
             cameraState.lastCountAt = 0;
+            cameraState.staticErrors = [];
+            cameraState.isInvalidStatic = false;
+            cameraState.staticInvalidFrames = 0;
             document.getElementById('prep-banner').classList.add('hidden');
 
             const ex = EXERCISES[state.activeId];
-            state.timeRemaining = state.isFreeTraining ? 0 : ex.duration;
+            state.timeRemaining = (state.isFreeTraining || ex.isStatic) ? 0 : ex.duration;
             state.timerElapsedMs = 0;
             state.count = 0;
             state.laps = 0;
@@ -2044,9 +2237,7 @@
         function finishTimer() {
             clearInterval(state.timerInterval);
             releaseWakeLock();
-            if (cameraState.isRecording) {
-                stopVideoRecording();
-            }
+            const saveAfterRecording = cameraState.isOpen && cameraState.isRecording;
             state.isRunning = false;
             state.isPreparing = false;
             state.isFinalized = true;
@@ -2066,6 +2257,10 @@
             updateControlsUI();
             updateTimerUI();
             updateCounterUI();
+            if (saveAfterRecording) {
+                const snapshot = captureResultSnapshot();
+                stopVideoRecording(() => saveResult(snapshot));
+            }
 
             showToast(
                 passed 
@@ -2073,14 +2268,14 @@
                     : `Tempo encerrado! Resultado: ${state.count} ${EXERCISES[state.activeId].unit}.`,
                 passed ? 'success' : 'info'
             );
-            if (cameraState.isOpen) saveResult();
+            if (cameraState.isOpen && !saveAfterRecording) saveResult();
         }
 
         function finalizeActivity() {
             clearInterval(state.timerInterval);
             syncTimerProgress();
             releaseWakeLock();
-            if (cameraState.isRecording) stopVideoRecording();
+            const saveAfterRecording = cameraState.isOpen && cameraState.isRecording;
             state.isRunning = false;
             state.isPreparing = false;
             state.isFinalized = true;
@@ -2099,11 +2294,15 @@
             updateControlsUI();
             updateTimerUI();
             updateCounterUI();
+            if (saveAfterRecording) {
+                const snapshot = captureResultSnapshot();
+                stopVideoRecording(() => saveResult(snapshot));
+            }
             showToast(`Atividade finalizada: ${state.count} ${EXERCISES[state.activeId].unit}.`, 'success');
             const hasElapsed = state.isFreeTraining
                 ? state.timeRemaining > 0
                 : state.timeRemaining < EXERCISES[state.activeId].duration;
-            if (state.count > 0 || hasElapsed) {
+            if (!saveAfterRecording && (state.count > 0 || hasElapsed)) {
                 saveResult();
             }
         }
@@ -2162,7 +2361,9 @@
             const ex = EXERCISES[state.activeId];
             const hasElapsed = state.isFreeTraining
                 ? state.timeRemaining > 0
-                : state.timeRemaining < ex.duration;
+                : ex.isStatic
+                    ? state.timerElapsedMs > 0
+                    : state.timeRemaining < ex.duration;
 
             if (state.isRunning || state.isPreparing) {
                 startBtn.classList.add('hidden');
@@ -2175,11 +2376,13 @@
                 startBtn.classList.remove('hidden');
                 startBtnText.textContent = state.isFinalized
                     ? 'Reiniciar'
+                    : (ex.isStatic && state.timerElapsedMs === 0)
+                        ? 'Iniciar'
                     : (hasElapsed ? 'Continuar' : 'Iniciar');
                 cameraPauseBtn.classList.add('hidden');
                 cameraStartBtn.classList.remove('hidden');
                 cameraStartBtn.textContent = state.isFinalized || (!state.isFreeTraining && state.timeRemaining <= 0)
-                    ? 'Reiniciar'
+                    ? (ex.isStatic && !state.isFinalized ? 'Iniciar' : 'Reiniciar')
                     : (hasElapsed ? 'Continuar' : 'Iniciar');
                 const hasActivity = !state.isFinalized && (hasElapsed || state.count > 0);
                 cameraFinishBtn.classList.toggle('hidden', !hasActivity || (!state.isFreeTraining && state.timeRemaining <= 0));
@@ -2271,7 +2474,11 @@
             }
 
             // Destaca o cronômetro em vermelho nos últimos 10 segundos
-            if (!state.isFreeTraining && state.isRunning && state.timeRemaining <= 10 && state.timeRemaining > 0) {
+            if (ex.isStatic) {
+                display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-amber-400 select-none tabular-nums';
+                if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-amber-400 tabular-nums leading-none';
+                progressBar.className = 'h-full bg-amber-400 rounded-full transition-all duration-200';
+            } else if (!state.isFreeTraining && state.isRunning && state.timeRemaining <= 10 && state.timeRemaining > 0) {
                 display.className = 'font-mono font-extrabold text-6xl sm:text-8xl tracking-tighter text-red-500 select-none tabular-nums';
                 if (hudDisplay) hudDisplay.className = 'font-mono font-black text-3xl sm:text-4xl text-red-500 tabular-nums leading-none';
                 progressBar.className = 'h-full bg-red-500 rounded-full transition-all duration-200';
@@ -2285,10 +2492,14 @@
                 progressBar.className = 'h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full transition-all duration-200';
             }
 
-            const pct = state.isFreeTraining ? 100 : (state.timeRemaining / ex.duration) * 100;
+            const pct = ex.isStatic
+                ? Math.min(100, (state.timeRemaining / ex.duration) * 100)
+                : (state.isFreeTraining ? 100 : (state.timeRemaining / ex.duration) * 100);
             progressBar.style.width = `${pct}%`;
 
-            const elapsed = state.isFreeTraining ? state.timeRemaining : ex.duration - state.timeRemaining;
+            const elapsed = ex.isStatic
+                ? state.timeRemaining
+                : (state.isFreeTraining ? state.timeRemaining : ex.duration - state.timeRemaining);
             elapsedLabel.textContent = `Decorrido: ${formatTime(elapsed)}`;
         }
 
@@ -2299,6 +2510,10 @@
                 return;
             }
             const ex = EXERCISES[state.activeId];
+            if (ex.isStatic) {
+                finalizeActivity();
+                return;
+            }
             const prevCount = state.count;
             const target = state.targets[state.activeId];
 
@@ -2327,6 +2542,7 @@
             }
             if (state.count <= 0) return;
             const ex = EXERCISES[state.activeId];
+            if (ex.isStatic) return;
 
             if (state.activeId === 'corrida') {
                 state.count = state.count >= ex.step
@@ -2715,9 +2931,22 @@
             const goalIcon = document.getElementById('goal-status-icon');
             const counterPanel = document.getElementById('counter-panel');
 
-            const reached = state.count >= target;
+            const reached = ex.isStatic
+                ? (!cameraState.isInvalidStatic && state.count >= target)
+                : state.count >= target;
 
-            if (state.activeId === 'corrida') {
+            if (ex.isStatic) {
+                countEl.textContent = `${state.count}s`;
+                if (hudRepEl) {
+                    hudRepEl.textContent = `${state.count}s`;
+                    hudRepLabel.textContent = `Mínimo: ${target}s`;
+                }
+                subtextEl.textContent = `/ ${target}s mínimo`;
+                extraLabel.textContent = 'Resultado';
+                extraValue.textContent = cameraState.isInvalidStatic
+                    ? 'Teste inválido'
+                    : (reached ? 'Tempo mínimo atingido!' : `Faltam ${target - state.count}s`);
+            } else if (state.activeId === 'corrida') {
                 state.laps = Math.floor(state.count / ex.step);
                 countEl.textContent = `${state.count}m`;
                 if (hudRepEl) {
@@ -2758,14 +2987,31 @@
         }
 
         // Histórico Local
-        function saveResult() {
-            const ex = EXERCISES[state.activeId];
-            const target = state.targets[state.activeId];
-            const elapsed = state.isFreeTraining
+        function captureResultSnapshot() {
+            const activeId = state.activeId;
+            const ex = EXERCISES[activeId];
+            const elapsed = ex.isStatic
                 ? state.timeRemaining
-                : ex.duration - state.timeRemaining;
+                : (state.isFreeTraining ? state.timeRemaining : ex.duration - state.timeRemaining);
+            return {
+                activeId,
+                target: state.targets[activeId],
+                count: state.count,
+                elapsed,
+                isInvalidStatic: cameraState.isInvalidStatic,
+                errors: cameraState.staticErrors.map(error => ({ ...error })),
+                gpsStartedAtEpoch: gpsState.startedAtEpoch,
+                gpsPointCount: gpsState.pointCount,
+                gpsTrack: decimateTrack(gpsState.trackPoints),
+                gpsSplits: gpsState.splits.map(split => ({ ...split }))
+            };
+        }
 
-            if (state.count === 0 && elapsed === 0) {
+        async function saveResult(snapshot = captureResultSnapshot()) {
+            const ex = EXERCISES[snapshot.activeId];
+            const { target, count, elapsed } = snapshot;
+
+            if (count === 0 && elapsed === 0) {
                 showToast('Inicie o treino ou registre repetições antes de salvar.', 'warning');
                 return;
             }
@@ -2773,24 +3019,34 @@
             const now = new Date();
             const dateStr = now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
             const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-            const hasGpsRun = ex.id === 'corrida' && gpsState.startedAtEpoch !== null;
+            const hasGpsRun = ex.id === 'corrida' && snapshot.gpsStartedAtEpoch !== null;
 
+            const entryId = Date.now();
             const entry = {
-                id: Date.now(),
+                id: entryId,
                 exerciseId: ex.id,
                 exerciseName: ex.name,
-                result: state.count,
+                result: count,
                 unit: ex.unit,
                 target: target,
-                passed: state.count >= target,
+                passed: ex.isStatic
+                    ? (!snapshot.isInvalidStatic && count >= target)
+                    : count >= target,
+                errors: ex.isStatic ? snapshot.errors : [],
+                videoId: null,
                 elapsedText: formatTime(elapsed),
-                pace: ex.id === 'corrida' ? calculatePaceString(state.count, elapsed) : null,
-                timestamp: hasGpsRun ? formatActivityTimestamp(gpsState.startedAtEpoch) : `${dateStr} às ${timeStr}`,
+                pace: ex.id === 'corrida' ? calculatePaceString(count, elapsed) : null,
+                timestamp: hasGpsRun ? formatActivityTimestamp(snapshot.gpsStartedAtEpoch) : `${dateStr} às ${timeStr}`,
                 source: hasGpsRun ? 'GPS' : undefined,
-                gpsPointCount: hasGpsRun ? gpsState.pointCount : undefined,
-                track: hasGpsRun ? decimateTrack(gpsState.trackPoints) : undefined,
-                splits: hasGpsRun ? gpsState.splits.map(split => ({ ...split })) : undefined
+                gpsPointCount: hasGpsRun ? snapshot.gpsPointCount : undefined,
+                track: hasGpsRun ? snapshot.gpsTrack : undefined,
+                splits: hasGpsRun ? snapshot.gpsSplits : undefined
             };
+
+            if (cameraState.replayBlob) {
+                const savedVideo = await saveHistoryVideo(entryId, cameraState.replayBlob, cameraState.replayMime);
+                if (savedVideo) entry.videoId = entryId;
+            }
 
             const updatedHistory = [entry, ...state.history];
             try {
@@ -2858,13 +3114,28 @@
             }
 
             clearBtn.classList.remove('hidden');
-            list.innerHTML = state.history.map(item => `
+            list.innerHTML = state.history.map(item => {
+                const errors = Array.isArray(item.errors) ? item.errors : [];
+                const errorList = errors.length ? `
+                    <div class="mt-2.5 flex flex-col gap-1.5">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-red-400">Erros detectados (${errors.length})</span>
+                        ${errors.map(error => `
+                            <button type="button" onclick="playHistoryVideo(${item.id}, ${Number(error.offsetSeconds) || 0})"
+                                ${item.videoId ? '' : 'disabled'}
+                                class="w-full text-left px-2.5 py-2 rounded-lg border border-red-500/20 bg-red-500/10 hover:bg-red-500/20 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                <span class="block text-xs font-bold text-red-300">${item.videoId ? 'Ir ao ponto no vídeo • ' : 'Vídeo não disponível • '}${formatErrorOffset(error.offsetSeconds)}</span>
+                                <span class="block text-[11px] text-slate-300 mt-0.5">${error.description || 'Erro de execução não informado'}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                ` : '';
+                return `
                 <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/80 border ${item.passed ? 'border-emerald-500/30' : 'border-slate-800'}">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-sm text-white truncate">${item.exerciseName}</span>
                             <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.source ? 'bg-sky-500/15 text-sky-300' : item.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
-                                ${item.source === 'FIT' ? 'Relógio · FIT' : item.source === 'GPX' ? 'Relógio · GPX' : item.source === 'GPS' ? 'iPhone · GPS' : item.passed ? 'Aprovado' : 'Em Evolução'}
+                                ${item.source === 'FIT' ? 'Relógio · FIT' : item.source === 'GPX' ? 'Relógio · GPX' : item.source === 'GPS' ? 'iPhone · GPS' : item.exerciseId === 'estatica' && !item.passed ? 'Inválido' : item.passed ? 'Aprovado' : 'Em Evolução'}
                             </span>
                         </div>
                         <div class="text-xs text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
@@ -2893,28 +3164,77 @@
                                 </div>
                             </details>
                         ` : ''}
+                        ${errorList}
                     </div>
 
                     <div class="flex items-center gap-3 shrink-0">
                         <div class="text-right">
                             <span class="font-mono font-black text-lg ${item.passed ? 'text-emerald-400' : 'text-white'} tabular-nums">
-                                ${item.result}${item.unit === 'metros' ? 'm' : ''}
+                                ${item.result}${item.unit === 'metros' ? 'm' : (item.unit === 'segundos' ? 's' : '')}
                             </span>
-                            <span class="block text-[10px] text-slate-400 font-mono">Meta: ${item.target}${item.unit === 'metros' ? 'm' : ''}</span>
+                            <span class="block text-[10px] text-slate-400 font-mono">Meta: ${item.target}${item.unit === 'metros' ? 'm' : (item.unit === 'segundos' ? 's' : '')}</span>
                         </div>
+                        ${item.videoId ? `<button onclick="playHistoryVideo(${item.id}, 0)" class="p-2 rounded-xl text-amber-400 hover:bg-amber-500/10 transition" title="Assistir vídeo salvo"><span aria-hidden="true">▶</span></button>` : ''}
                         <button onclick="deleteHistoryItem(${item.id})" class="p-2 rounded-xl text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition" title="Excluir registro">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                         </button>
                     </div>
                 </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
-        function deleteHistoryItem(id) {
+        function formatErrorOffset(seconds) {
+            const value = Math.max(0, Number(seconds) || 0);
+            const mins = Math.floor(value / 60);
+            const secs = (value - mins * 60).toFixed(1).padStart(4, '0');
+            return `${String(mins).padStart(2, '0')}:${secs}`;
+        }
+
+        async function playHistoryVideo(historyId, offsetSeconds = 0) {
+            const item = state.history.find(entry => entry.id === historyId);
+            if (!item || !item.videoId) {
+                showToast('Vídeo não disponível para este treino.', 'warning');
+                return;
+            }
+            try {
+                const record = await getHistoryVideo(item.videoId);
+                if (!record || !record.blob) {
+                    showToast('O vídeo não foi encontrado no armazenamento local.', 'warning');
+                    return;
+                }
+                if (cameraState.replayUrl) URL.revokeObjectURL(cameraState.replayUrl);
+                const url = URL.createObjectURL(record.blob);
+                cameraState.replayUrl = url;
+                const video = document.getElementById('replay-video');
+                video.src = url;
+                const download = document.getElementById('download-replay-btn');
+                download.href = url;
+                download.download = `taf-pmma-historico-${historyId}.${record.mimeType && record.mimeType.includes('mp4') ? 'mp4' : 'webm'}`;
+                document.getElementById('replay-meta-badge').textContent =
+                    `${item.exerciseName} • ${item.result}${item.unit === 'segundos' ? 's' : (item.unit === 'metros' ? 'm' : '')}`;
+                document.getElementById('replay-container').classList.remove('hidden');
+                document.getElementById('replay-container').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const seekToError = () => {
+                    video.currentTime = Math.max(0, Math.min(Number(offsetSeconds) || 0, video.duration || 0));
+                    video.play().catch(() => {});
+                    video.removeEventListener('loadedmetadata', seekToError);
+                };
+                video.addEventListener('loadedmetadata', seekToError);
+                if (video.readyState >= 1) seekToError();
+            } catch (error) {
+                console.error('Erro ao abrir vídeo do histórico:', error);
+                showToast('Não foi possível abrir o vídeo salvo.', 'error');
+            }
+        }
+
+        async function deleteHistoryItem(id) {
+            const item = state.history.find(entry => entry.id === id);
             state.history = state.history.filter(item => item.id !== id);
             try {
                 localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
             } catch (e) {}
+            if (item && item.videoId) await deleteHistoryVideo(item.videoId);
             renderHistory();
             showToast('Registro removido', 'info');
         }
@@ -2938,8 +3258,12 @@
 
             cancelBtn.onclick = close;
             okBtn.onclick = () => {
+                const oldHistory = [...state.history];
                 state.history = [];
                 localStorage.removeItem(STORAGE_KEYS.HISTORY);
+                oldHistory.forEach(item => {
+                    if (item.videoId) deleteHistoryVideo(item.videoId);
+                });
                 renderHistory();
                 close();
                 showToast('Histórico limpo com sucesso', 'info');
@@ -2970,7 +3294,7 @@
         }
 
         function getRequiredPoseView() {
-            if (state.activeId === 'barra') return 'frontal';
+            if (state.activeId === 'barra' || state.activeId === 'estatica') return 'frontal';
             if (state.activeId === 'abdominal' || state.activeId === 'sugado') return 'lateral';
             return null;
         }
@@ -3008,7 +3332,7 @@
         function isPoseSuitableForExercise(landmarks) {
             if (!Array.isArray(landmarks) || landmarks.length < 33) return false;
 
-            if (state.activeId === 'barra') {
+            if (state.activeId === 'barra' || state.activeId === 'estatica') {
                 return [11, 12, 23, 24].every(index => pointVisible(landmarks, index, 0.55))
                     && hasVisibleTriplet(landmarks, [11, 13, 15])
                     && hasVisibleTriplet(landmarks, [12, 14, 16]);
@@ -3268,6 +3592,67 @@
             const length = Math.sqrt(dx * dx + dy * dy);
             if (!length) return null;
             return Math.acos(Math.max(-1, Math.min(1, Math.abs(dy) / length))) * 180 / Math.PI;
+        }
+
+        function getStaticTestViolation(landmarks) {
+            const elbowAngles = [
+                angleBetween(landmarks[11], landmarks[13], landmarks[15]),
+                angleBetween(landmarks[12], landmarks[14], landmarks[16])
+            ];
+            if (elbowAngles.every(Number.isFinite) && elbowAngles.some(angle => angle > 125)) {
+                return 'Cotovelos não permanecem completamente flexionados';
+            }
+
+            const kneeAngles = [
+                angleBetween(landmarks[23], landmarks[25], landmarks[27]),
+                angleBetween(landmarks[24], landmarks[26], landmarks[28])
+            ];
+            if (kneeAngles.every(Number.isFinite) && kneeAngles.some(angle => angle < 155)) {
+                return 'Perna ou joelho flexionado';
+            }
+
+            const shoulderX = (landmarks[11].x + landmarks[12].x) / 2;
+            const shoulderY = (landmarks[11].y + landmarks[12].y) / 2;
+            const hipX = (landmarks[23].x + landmarks[24].x) / 2;
+            const hipY = (landmarks[23].y + landmarks[24].y) / 2;
+            if (Math.abs(shoulderX - hipX) / Math.max(0.001, Math.abs(shoulderY - hipY)) > 0.35) {
+                return 'Corpo fora da posição vertical';
+            }
+            return null;
+        }
+
+        function invalidateStaticTest(reason) {
+            if (!state.isRunning) return;
+            syncTimerProgress();
+            const offsetSeconds = Math.max(0, cameraState.recordingStartedAt
+                ? (performance.now() - cameraState.recordingStartedAt) / 1000
+                : state.timerElapsedMs / 1000);
+            const recent = cameraState.staticErrors[cameraState.staticErrors.length - 1];
+            if (!recent || recent.description !== reason || offsetSeconds - recent.offsetSeconds > 1) {
+                cameraState.staticErrors.push({
+                    description: reason,
+                    offsetSeconds: Number(offsetSeconds.toFixed(1)),
+                    exerciseTimeSeconds: Number((state.timerElapsedMs / 1000).toFixed(1))
+                });
+            }
+            clearInterval(state.timerInterval);
+            state.isRunning = false;
+            state.isPreparing = false;
+            state.isFinalized = true;
+            cameraState.isInvalidStatic = true;
+            cameraState.staticInvalidFrames = 0;
+            updateStatusBadge('Inválido', 'danger');
+            updateControlsUI();
+            updateTimerUI();
+            updateCounterUI();
+            const snapshot = captureResultSnapshot();
+            if (cameraState.isRecording) {
+                stopVideoRecording(() => saveResult(snapshot));
+            } else {
+                saveResult(snapshot);
+            }
+            playBeep('long');
+            showToast(`Teste estático encerrado: ${reason}.`, 'error');
         }
 
         function getMovementMetric(landmarks) {
@@ -3563,6 +3948,35 @@
                 cameraState.lastValidPoseAt = performance.now();
                 drawPoseOverlay(landmarks);
                 document.getElementById('pose-confidence').textContent = 'Pessoa rastreada';
+                if (state.activeId === 'estatica' && state.isRunning) {
+                    const hasLegLandmarks = [25, 26, 27, 28].every(index => pointVisible(landmarks, index, 0.35));
+                    const violation = hasLegLandmarks ? getStaticTestViolation(landmarks) : null;
+                    if (violation) {
+                        cameraState.staticInvalidFrames += 1;
+                        updatePoseStatus(violation, 'error');
+                        const offsetSeconds = cameraState.recordingStartedAt
+                            ? Math.max(0, (performance.now() - cameraState.recordingStartedAt) / 1000)
+                            : Math.max(0, state.timerElapsedMs / 1000);
+                        const recent = cameraState.staticErrors[cameraState.staticErrors.length - 1];
+                        if (!recent || recent.description !== violation || offsetSeconds - recent.offsetSeconds > 1) {
+                            cameraState.staticErrors.push({
+                                description: violation,
+                                offsetSeconds: Number(offsetSeconds.toFixed(1)),
+                                exerciseTimeSeconds: Number((state.timerElapsedMs / 1000).toFixed(1))
+                            });
+                        }
+                        if (cameraState.staticInvalidFrames >= 3) {
+                            invalidateStaticTest(violation);
+                            return;
+                        }
+                    } else {
+                        cameraState.staticInvalidFrames = 0;
+                        updatePoseStatus(
+                            hasLegLandmarks ? 'Sustentação acompanhada' : 'Mantenha as pernas visíveis',
+                            hasLegLandmarks ? 'success' : 'warning'
+                        );
+                    }
+                }
                 const autoCount = document.getElementById('auto-count-checkbox')?.checked;
                 if (autoCount && state.isRunning && ['barra', 'abdominal', 'sugado'].includes(state.activeId)) {
                     const metric = getMovementMetric(landmarks);
@@ -4091,6 +4505,9 @@
 
             try {
                 cameraState.recordedChunks = [];
+                cameraState.recordingStartedAt = performance.now();
+                cameraState.pendingRecordingCallback = null;
+                cameraState.replayBlob = null;
 
                 // Seleciona o melhor mimeType compatível (MP4 no Safari/iOS ou WebM no Chrome/Android)
                 const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -4130,6 +4547,11 @@
                     const actualMime = recorder.mimeType || selectedMime ||
                         (cameraState.recordedChunks[0] && cameraState.recordedChunks[0].type) || 'video/webm';
                     buildReplayPlayer(actualMime);
+                    if (typeof cameraState.pendingRecordingCallback === 'function') {
+                        const callback = cameraState.pendingRecordingCallback;
+                        cameraState.pendingRecordingCallback = null;
+                        callback(cameraState.replayBlob, actualMime);
+                    }
                 };
 
                 recorder.start(250);
@@ -4148,8 +4570,9 @@
             }
         }
 
-        function stopVideoRecording() {
+        function stopVideoRecording(onStopped) {
             if (!cameraState.mediaRecorder || !cameraState.isRecording) return;
+            if (typeof onStopped === 'function') cameraState.pendingRecordingCallback = onStopped;
             try {
                 if (cameraState.mediaRecorder.state !== 'inactive') {
                     cameraState.mediaRecorder.stop();
@@ -4175,6 +4598,8 @@
             const blob = new Blob(cameraState.recordedChunks, { type: mimeType });
             const url = URL.createObjectURL(blob);
             cameraState.replayUrl = url;
+            cameraState.replayBlob = blob;
+            cameraState.replayMime = mimeType;
 
             const isMp4 = mimeType.includes('mp4');
             const ext = isMp4 ? 'mp4' : 'webm';
