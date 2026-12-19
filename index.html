@@ -612,13 +612,13 @@
                     </div>
                 </div>
 
-                <div id="run-photo-panel" class="hidden mb-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-3">
+                <div id="run-photo-panel" class="mb-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-3">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <p class="text-xs font-bold text-sky-300">Adicionar dados da corrida à foto</p>
-                            <p class="mt-1 text-[11px] text-slate-400">Escolha uma corrida, envie uma foto e baixe a imagem pronta. O processamento é feito neste dispositivo.</p>
+                            <p class="text-xs font-bold text-sky-300">Adicionar dados do treino à foto</p>
+                            <p class="mt-1 text-[11px] text-slate-400">Escolha um treino e uma foto. Distância, pace, repetições ou sustentação serão ajustados ao exercício; o trajeto aparece quando houver GPS.</p>
                         </div>
-                        <select id="run-photo-activity" onchange="updateRunPhotoSelection()" class="min-w-[180px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" aria-label="Corrida para adicionar à foto"></select>
+                        <select id="run-photo-activity" onchange="updateRunPhotoSelection()" class="min-w-[180px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" aria-label="Treino para adicionar à foto"></select>
                     </div>
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         <input id="run-photo-input" type="file" accept="image/*" class="hidden" onchange="createRunPhoto(this.files && this.files[0])">
@@ -1920,18 +1920,14 @@
             const extraMetersBar = document.getElementById('extra-meters-bar');
             const runActivityImportPanel = document.getElementById('run-activity-import-panel');
             const runLiveGpsPanel = document.getElementById('run-live-gps-panel');
-            const runPhotoPanel = document.getElementById('run-photo-panel');
             if (id === 'corrida') {
                 extraMetersBar.classList.remove('hidden');
                 runActivityImportPanel.classList.remove('hidden');
                 runLiveGpsPanel.classList.remove('hidden');
-                runPhotoPanel.classList.remove('hidden');
-                updateRunPhotoOptions();
             } else {
                 extraMetersBar.classList.add('hidden');
                 runActivityImportPanel.classList.add('hidden');
                 runLiveGpsPanel.classList.add('hidden');
-                runPhotoPanel.classList.add('hidden');
             }
 
             state.isRunning = false;
@@ -2949,25 +2945,47 @@
             return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} /km`;
         }
 
+        function getPhotoExerciseId(item) {
+            if (item && EXERCISES[item.exerciseId]) return item.exerciseId;
+            const name = String(item && item.exerciseName || '').trim().toLowerCase();
+            const exercise = Object.values(EXERCISES).find(entry => entry.name.toLowerCase() === name);
+            return exercise ? exercise.id : null;
+        }
+
+        function parsePhotoDuration(value) {
+            const parts = String(value || '').split(':').map(Number);
+            if (parts.length === 3 && parts.every(Number.isFinite)) {
+                return parts[0] * 60 + parts[1] + parts[2] / 100;
+            }
+            if (parts.length === 2 && parts.every(Number.isFinite)) {
+                return parts[0] * 60 + parts[1];
+            }
+            return 0;
+        }
+
         function updateRunPhotoOptions() {
             const select = document.getElementById('run-photo-activity');
             const uploadButton = document.querySelector('#run-photo-panel button');
             if (!select || !uploadButton) return;
 
             const options = [];
-            const hasCurrentRun = state.activeId === 'corrida'
-                && (gpsState.startedAtEpoch !== null || state.count > 0 || getRunElapsedSeconds() > 0);
-            if (hasCurrentRun) {
+            const hasCurrentTraining = gpsState.startedAtEpoch !== null
+                || state.count > 0
+                || getRunElapsedSeconds() > 0;
+            if (hasCurrentTraining) {
                 options.push({
                     value: 'live',
-                    label: gpsState.startedAtEpoch !== null ? 'Corrida atual (GPS)' : 'Corrida atual'
+                    label: `${EXERCISES[state.activeId].name} atual${state.activeId === 'corrida' && gpsState.startedAtEpoch !== null ? ' (GPS)' : ''}`
                 });
             }
             state.history.forEach(item => {
-                if (item.exerciseId === 'corrida' && Number(item.result) > 0) {
+                const exerciseId = getPhotoExerciseId(item);
+                const hasResult = Number(item.result) > 0 || parsePhotoDuration(item.elapsedText) > 0;
+                if (exerciseId && hasResult) {
+                    const exercise = EXERCISES[exerciseId];
                     options.push({
                         value: `history:${item.id}`,
-                        label: `${item.timestamp || 'Corrida salva'} · ${item.result} m`
+                        label: `${exercise.name} · ${item.timestamp || 'Treino salvo'}`
                     });
                 }
             });
@@ -2976,7 +2994,7 @@
             const currentValue = select.value;
             if (select.dataset.optionKeys !== keys) {
                 select.innerHTML = '';
-                (options.length ? options : [{ value: '', label: 'Nenhuma corrida disponível' }]).forEach(option => {
+                (options.length ? options : [{ value: '', label: 'Nenhum treino disponível' }]).forEach(option => {
                     const element = document.createElement('option');
                     element.value = option.value;
                     element.textContent = option.label;
@@ -2992,8 +3010,8 @@
                 uploadButton.classList.toggle('cursor-not-allowed', options.length === 0);
                 const status = document.getElementById('run-photo-status');
                 if (!options.length && !runPhotoFile) {
-                    status.textContent = 'Conclua uma corrida ou importe uma atividade para habilitar a criação da foto.';
-                } else if (options.length && status.textContent.startsWith('Conclua uma corrida')) {
+                    status.textContent = 'Registre ou salve um treino para habilitar a criação da foto.';
+                } else if (options.length && status.textContent.startsWith('Registre ou salve um treino')) {
                     status.textContent = '';
                 }
                 if (runPhotoFile) updateRunPhotoSelection();
@@ -3003,11 +3021,22 @@
         function getRunPhotoMetrics() {
             const selected = document.getElementById('run-photo-activity')?.value;
             if (selected === 'live') {
+                const exercise = EXERCISES[state.activeId];
+                const passed = exercise.isStatic
+                    ? (!cameraState.isInvalidStatic && state.count >= state.targets[state.activeId])
+                    : state.count >= state.targets[state.activeId];
                 return {
+                    exerciseId: exercise.id,
+                    exerciseName: exercise.name,
+                    result: Math.max(0, Number(state.count) || 0),
+                    unit: exercise.unit,
+                    target: state.targets[state.activeId],
+                    passed,
+                    isFinalized: state.isFinalized,
                     meters: Math.max(0, Number(state.count) || 0),
                     elapsedSeconds: getRunElapsedSeconds(),
-                    track: gpsState.trackPoints,
-                    hasGps: gpsState.startedAtEpoch !== null
+                    track: exercise.id === 'corrida' ? gpsState.trackPoints : [],
+                    hasGps: exercise.id === 'corrida' && gpsState.startedAtEpoch !== null
                 };
             }
 
@@ -3019,15 +3048,25 @@
                 : null;
             if (!item) return null;
 
-            const durationParts = String(item.elapsedText || '').split(':').map(Number);
-            const elapsedSeconds = durationParts.length === 3 && durationParts.every(Number.isFinite)
-                ? durationParts[0] * 60 + durationParts[1] + durationParts[2] / 100
-                : 0;
+            const exerciseId = getPhotoExerciseId(item);
+            const exercise = exerciseId ? EXERCISES[exerciseId] : null;
+            if (!exercise) return null;
+            const target = Number(item.target) > 0 ? Number(item.target) : exercise.defaultTarget;
+            const result = Math.max(0, Number(item.result) || 0);
+            const elapsedSeconds = parsePhotoDuration(item.elapsedText);
             return {
-                meters: Math.max(0, Number(item.result) || 0),
+                exerciseId,
+                exerciseName: item.exerciseName || exercise.name,
+                result,
+                unit: item.unit || exercise.unit,
+                target,
+                passed: typeof item.passed === 'boolean' ? item.passed : result >= target,
+                isFinalized: elapsedSeconds >= exercise.duration
+                    || (exercise.isStatic && Array.isArray(item.errors) && item.errors.length > 0),
+                meters: result,
                 elapsedSeconds,
-                track: Array.isArray(item.track) ? item.track : [],
-                hasGps: Array.isArray(item.track) && item.track.length > 1
+                track: exerciseId === 'corrida' && Array.isArray(item.track) ? item.track : [],
+                hasGps: exerciseId === 'corrida' && Array.isArray(item.track) && item.track.length > 1
             };
         }
 
@@ -3098,7 +3137,7 @@
 
             const metrics = getRunPhotoMetrics();
             if (!metrics) {
-                status.textContent = 'Registre uma corrida ou importe uma atividade antes de montar a foto.';
+                status.textContent = 'Selecione um treino registrado antes de montar a foto.';
                 canvas.classList.add('hidden');
                 download.classList.add('hidden');
                 if (runPhotoDownloadUrl) {
@@ -3145,13 +3184,33 @@
                 const metricsY = height - 82 * unitScale - margin;
                 const metricWidth = metricsWidth / 3;
                 const maxTextWidth = metricWidth - 12 * unitScale;
-                const metricData = [
-                    ['DISTÂNCIA', metrics.meters >= 1000
-                        ? `${(metrics.meters / 1000).toFixed(2)} km`
-                        : `${Math.round(metrics.meters)} m`],
-                    ['PACE MÉDIO', calculatePaceString(metrics.meters, metrics.elapsedSeconds)],
-                    ['DURAÇÃO', formatPhotoDuration(metrics.elapsedSeconds)]
-                ];
+                const isRun = metrics.exerciseId === 'corrida';
+                const metricData = isRun
+                    ? [
+                        ['DISTÂNCIA', metrics.meters >= 1000
+                            ? `${(metrics.meters / 1000).toFixed(2)} km`
+                            : `${Math.round(metrics.meters)} m`],
+                        ['PACE MÉDIO', calculatePaceString(metrics.meters, metrics.elapsedSeconds)],
+                        ['DURAÇÃO', formatPhotoDuration(metrics.elapsedSeconds)]
+                    ]
+                    : metrics.exerciseId === 'estatica'
+                        ? [
+                            ['SUSTENTAÇÃO', `${Math.floor(metrics.result)} s`],
+                            ['META MÍNIMA', `${Math.floor(metrics.target)} s`],
+                            ['RESULTADO', metrics.passed ? 'APROVADO' : metrics.isFinalized ? 'NÃO APROVADO' : 'EM ANDAMENTO']
+                        ]
+                        : [
+                            ['REPETIÇÕES', `${Math.floor(metrics.result)} / ${Math.floor(metrics.target)}`],
+                            ['DURAÇÃO', formatPhotoDuration(metrics.elapsedSeconds)],
+                            ['RESULTADO', metrics.passed ? 'META ATINGIDA' : metrics.isFinalized ? 'META NÃO ATINGIDA' : 'EM ANDAMENTO']
+                        ];
+                if (!isRun) {
+                    ctx.font = `700 ${22 * unitScale}px Arial, sans-serif`;
+                    ctx.lineWidth = Math.max(3, 5 * unitScale);
+                    ctx.strokeText(metrics.exerciseName.toUpperCase(), width / 2, metricsY - 25 * unitScale);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(metrics.exerciseName.toUpperCase(), width / 2, metricsY - 25 * unitScale);
+                }
                 metricData.forEach((metric, index) => {
                     const x = metricsX + metricWidth * (index + 0.5);
                     const labelSize = 20 * unitScale;
@@ -3197,15 +3256,17 @@
                 if (runPhotoDownloadUrl) URL.revokeObjectURL(runPhotoDownloadUrl);
                 runPhotoDownloadUrl = URL.createObjectURL(blob);
                 download.href = runPhotoDownloadUrl;
-                download.download = 'corrida-taf.jpg';
+                download.download = `${metrics.exerciseId}-taf.jpg`;
                 download.classList.remove('hidden');
                 status.textContent = hasRoute
                     ? 'Foto pronta. O trajeto GPS aparece no canto superior direito.'
                     : metrics.hasGps
                         ? 'Foto pronta. Não há pontos GPS suficientes para desenhar o trajeto.'
-                        : 'Foto pronta. Esta corrida não tem dados GPS; o mapa não foi incluído.';
+                        : isRun
+                            ? 'Foto pronta. Esta corrida não tem dados GPS; o mapa não foi incluído.'
+                            : 'Foto pronta. As métricas foram ajustadas ao exercício selecionado.';
             } catch (error) {
-                console.error('Erro ao criar foto da corrida:', error);
+                console.error('Erro ao criar foto do treino:', error);
                 status.textContent = error instanceof Error ? error.message : 'Não foi possível criar a foto.';
             } finally {
                 URL.revokeObjectURL(imageUrl);
