@@ -3136,13 +3136,15 @@
                 const metricsX = (width - metricsWidth) / 2;
                 ctx.textBaseline = 'top';
                 ctx.textAlign = 'center';
-                ctx.fillStyle = '#ff8a00';
-                ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-                ctx.shadowBlur = 5 * unitScale;
-                ctx.shadowOffsetX = 1 * unitScale;
-                ctx.shadowOffsetY = 1 * unitScale;
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#000000';
+                ctx.lineJoin = 'round';
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = 0;
                 const metricsY = height - 82 * unitScale - margin;
                 const metricWidth = metricsWidth / 3;
+                const maxTextWidth = metricWidth - 12 * unitScale;
                 const metricData = [
                     ['DISTÂNCIA', metrics.meters >= 1000
                         ? `${(metrics.meters / 1000).toFixed(2)} km`
@@ -3152,12 +3154,20 @@
                 ];
                 metricData.forEach((metric, index) => {
                     const x = metricsX + metricWidth * (index + 0.5);
-                    ctx.fillStyle = '#ff8a00';
-                    ctx.font = `700 ${16 * unitScale}px Arial, sans-serif`;
+                    const labelSize = 20 * unitScale;
+                    ctx.font = `700 ${labelSize}px Arial, sans-serif`;
+                    ctx.font = `700 ${labelSize * Math.min(1, maxTextWidth / ctx.measureText(metric[0]).width)}px Arial, sans-serif`;
+                    ctx.lineWidth = Math.max(3, 4 * unitScale);
+                    ctx.strokeText(metric[0], x, metricsY);
+                    ctx.fillStyle = '#ffffff';
                     ctx.fillText(metric[0], x, metricsY);
-                    ctx.fillStyle = '#ff8a00';
-                    ctx.font = `700 ${32 * unitScale}px Arial, sans-serif`;
-                    ctx.fillText(metric[1], x, metricsY + 27 * unitScale);
+                    const valueSize = 42 * unitScale;
+                    ctx.font = `700 ${valueSize}px Arial, sans-serif`;
+                    ctx.font = `700 ${valueSize * Math.min(1, maxTextWidth / ctx.measureText(metric[1]).width)}px Arial, sans-serif`;
+                    ctx.lineWidth = Math.max(3, 5 * unitScale);
+                    ctx.strokeText(metric[1], x, metricsY + 30 * unitScale);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(metric[1], x, metricsY + 30 * unitScale);
                 });
                 ctx.shadowBlur = 0;
                 ctx.shadowOffsetX = 0;
