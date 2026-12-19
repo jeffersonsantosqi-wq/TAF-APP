@@ -3132,14 +3132,16 @@
                 const unit = Math.min(width, height);
                 const unitScale = unit / 900;
                 const margin = 24 * unitScale;
-                const metricsWidth = Math.min(width - margin * 2, 760 * unitScale);
+                const metricsWidth = Math.min(width - margin * 2, 600 * unitScale);
+                const metricsX = (width - metricsWidth) / 2;
                 ctx.textBaseline = 'top';
+                ctx.textAlign = 'center';
                 ctx.fillStyle = '#ff8a00';
                 ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
                 ctx.shadowBlur = 5 * unitScale;
                 ctx.shadowOffsetX = 1 * unitScale;
                 ctx.shadowOffsetY = 1 * unitScale;
-                const metricsY = height - 64 * unitScale - margin;
+                const metricsY = height - 82 * unitScale - margin;
                 const metricWidth = metricsWidth / 3;
                 const metricData = [
                     ['DISTÂNCIA', metrics.meters >= 1000
@@ -3149,13 +3151,13 @@
                     ['DURAÇÃO', formatPhotoDuration(metrics.elapsedSeconds)]
                 ];
                 metricData.forEach((metric, index) => {
-                    const x = margin + metricWidth * index;
+                    const x = metricsX + metricWidth * (index + 0.5);
                     ctx.fillStyle = '#ff8a00';
-                    ctx.font = `700 ${11 * unitScale}px Arial, sans-serif`;
+                    ctx.font = `700 ${16 * unitScale}px Arial, sans-serif`;
                     ctx.fillText(metric[0], x, metricsY);
                     ctx.fillStyle = '#ff8a00';
-                    ctx.font = `700 ${20 * unitScale}px Arial, sans-serif`;
-                    ctx.fillText(metric[1], x, metricsY + 22 * unitScale);
+                    ctx.font = `700 ${32 * unitScale}px Arial, sans-serif`;
+                    ctx.fillText(metric[1], x, metricsY + 27 * unitScale);
                 });
                 ctx.shadowBlur = 0;
                 ctx.shadowOffsetX = 0;
