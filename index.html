@@ -383,7 +383,7 @@
                     <summary class="cursor-pointer px-4 py-3 font-bold text-sm text-white">5. Gravar e revisar no histórico</summary>
                     <div class="px-4 pb-4 grid sm:grid-cols-2 gap-3 text-xs text-slate-300">
                         <div class="rounded-xl border border-violet-500/30 bg-slate-950/70 p-3"><div class="aspect-video rounded-lg bg-black border border-slate-700 flex items-center justify-center"><span class="h-10 w-10 rounded-full border border-violet-400 text-violet-300 flex items-center justify-center text-lg">▶</span></div><div class="mt-2 h-1.5 bg-slate-800 rounded"><div class="w-1/3 h-full bg-violet-400 rounded"></div></div></div>
-                        <p>Ative a gravação automática ou use Gravar Agora. Ao parar, salve o treino. No histórico, abra a reprodução; se houver erro detectado, clique nele para ir ao instante correspondente. O vídeo fica armazenado neste navegador.</p>
+                        <p>Ative a gravação automática ou use Gravar Agora. Ao parar, salve o treino. No histórico, abra a reprodução; se houver erro detectado, clique nele para ir ao instante correspondente. Em Corrida, selecione uma atividade, escolha uma foto e baixe a imagem com distância, pace e duração; o trajeto aparece no canto superior direito quando há GPS. Os arquivos são processados neste navegador.</p>
                     </div>
                 </details>
             </div>
@@ -610,6 +610,27 @@
                             <span id="gps-live-pace" class="font-mono text-xs font-bold text-white">--:-- /km</span>
                         </div>
                     </div>
+                </div>
+
+                <div id="run-photo-panel" class="hidden mb-3 rounded-xl border border-sky-500/25 bg-sky-950/20 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="text-xs font-bold text-sky-300">Adicionar dados da corrida à foto</p>
+                            <p class="mt-1 text-[11px] text-slate-400">Escolha uma corrida, envie uma foto e baixe a imagem pronta. O processamento é feito neste dispositivo.</p>
+                        </div>
+                        <select id="run-photo-activity" onchange="updateRunPhotoSelection()" class="min-w-[180px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" aria-label="Corrida para adicionar à foto"></select>
+                    </div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <input id="run-photo-input" type="file" accept="image/*" class="hidden" onchange="createRunPhoto(this.files && this.files[0])">
+                        <button type="button" onclick="document.getElementById('run-photo-input').click()" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500/20">
+                            Escolher foto
+                        </button>
+                        <a id="run-photo-download" class="hidden rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/20" download="corrida-taf.jpg">
+                            Baixar foto pronta
+                        </a>
+                        <span id="run-photo-status" class="text-[11px] text-slate-400" aria-live="polite"></span>
+                    </div>
+                    <canvas id="run-photo-preview" class="hidden mt-3 max-h-[480px] w-full rounded-lg border border-slate-700 object-contain"></canvas>
                 </div>
 
                 <!-- Botão Enorme de Toque Rápido + Botão de Correção (-1) -->
@@ -1081,6 +1102,9 @@
             lastValidPoseAt: 0,
             lastCountAt: 0
         };
+
+        let runPhotoFile = null;
+        let runPhotoDownloadUrl = null;
 
         // Wake Lock API: mantém a tela do dispositivo ligada durante o treino
         let wakeLock = null;
@@ -1582,6 +1606,7 @@
             }
 
             updateGpsLiveMetrics(true);
+            updateRunPhotoOptions();
         }
 
         function resetGpsRun() {
@@ -1895,14 +1920,18 @@
             const extraMetersBar = document.getElementById('extra-meters-bar');
             const runActivityImportPanel = document.getElementById('run-activity-import-panel');
             const runLiveGpsPanel = document.getElementById('run-live-gps-panel');
+            const runPhotoPanel = document.getElementById('run-photo-panel');
             if (id === 'corrida') {
                 extraMetersBar.classList.remove('hidden');
                 runActivityImportPanel.classList.remove('hidden');
                 runLiveGpsPanel.classList.remove('hidden');
+                runPhotoPanel.classList.remove('hidden');
+                updateRunPhotoOptions();
             } else {
                 extraMetersBar.classList.add('hidden');
                 runActivityImportPanel.classList.add('hidden');
                 runLiveGpsPanel.classList.add('hidden');
+                runPhotoPanel.classList.add('hidden');
             }
 
             state.isRunning = false;
@@ -2914,9 +2943,281 @@
             const km = meters / 1000;
             const secPerKm = elapsedSeconds / km;
             if (secPerKm > 3600) return '--:-- /km';
-            const mins = Math.floor(secPerKm / 60);
-            const secs = Math.round(secPerKm % 60);
+            const roundedSeconds = Math.round(secPerKm);
+            const mins = Math.floor(roundedSeconds / 60);
+            const secs = roundedSeconds % 60;
             return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} /km`;
+        }
+
+        function updateRunPhotoOptions() {
+            const select = document.getElementById('run-photo-activity');
+            const uploadButton = document.querySelector('#run-photo-panel button');
+            if (!select || !uploadButton) return;
+
+            const options = [];
+            const hasCurrentRun = state.activeId === 'corrida'
+                && (gpsState.startedAtEpoch !== null || state.count > 0 || getRunElapsedSeconds() > 0);
+            if (hasCurrentRun) {
+                options.push({
+                    value: 'live',
+                    label: gpsState.startedAtEpoch !== null ? 'Corrida atual (GPS)' : 'Corrida atual'
+                });
+            }
+            state.history.forEach(item => {
+                if (item.exerciseId === 'corrida' && Number(item.result) > 0) {
+                    options.push({
+                        value: `history:${item.id}`,
+                        label: `${item.timestamp || 'Corrida salva'} · ${item.result} m`
+                    });
+                }
+            });
+
+            const keys = options.map(option => option.value).join('|');
+            const currentValue = select.value;
+            if (select.dataset.optionKeys !== keys) {
+                select.innerHTML = '';
+                (options.length ? options : [{ value: '', label: 'Nenhuma corrida disponível' }]).forEach(option => {
+                    const element = document.createElement('option');
+                    element.value = option.value;
+                    element.textContent = option.label;
+                    select.appendChild(element);
+                });
+                select.dataset.optionKeys = keys;
+                select.value = options.some(option => option.value === currentValue)
+                    ? currentValue
+                    : (options[0] ? options[0].value : '');
+                select.disabled = options.length === 0;
+                uploadButton.disabled = options.length === 0;
+                uploadButton.classList.toggle('opacity-50', options.length === 0);
+                uploadButton.classList.toggle('cursor-not-allowed', options.length === 0);
+                const status = document.getElementById('run-photo-status');
+                if (!options.length && !runPhotoFile) {
+                    status.textContent = 'Conclua uma corrida ou importe uma atividade para habilitar a criação da foto.';
+                } else if (options.length && status.textContent.startsWith('Conclua uma corrida')) {
+                    status.textContent = '';
+                }
+                if (runPhotoFile) updateRunPhotoSelection();
+            }
+        }
+
+        function getRunPhotoMetrics() {
+            const selected = document.getElementById('run-photo-activity')?.value;
+            if (selected === 'live') {
+                return {
+                    meters: Math.max(0, Number(state.count) || 0),
+                    elapsedSeconds: getRunElapsedSeconds(),
+                    track: gpsState.trackPoints,
+                    hasGps: gpsState.startedAtEpoch !== null
+                };
+            }
+
+            const historyId = selected && selected.startsWith('history:')
+                ? selected.slice('history:'.length)
+                : null;
+            const item = historyId
+                ? state.history.find(entry => String(entry.id) === historyId)
+                : null;
+            if (!item) return null;
+
+            const durationParts = String(item.elapsedText || '').split(':').map(Number);
+            const elapsedSeconds = durationParts.length === 3 && durationParts.every(Number.isFinite)
+                ? durationParts[0] * 60 + durationParts[1] + durationParts[2] / 100
+                : 0;
+            return {
+                meters: Math.max(0, Number(item.result) || 0),
+                elapsedSeconds,
+                track: Array.isArray(item.track) ? item.track : [],
+                hasGps: Array.isArray(item.track) && item.track.length > 1
+            };
+        }
+
+        function drawPhotoRoute(ctx, track, x, y, width, height, scale) {
+            const points = (Array.isArray(track) ? track : []).filter(point =>
+                Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+                && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180);
+            if (points.length < 2) return false;
+
+            const centerLatitude = points.reduce((sum, point) => sum + point.latitude, 0) / points.length;
+            const longitudeScale = Math.cos(centerLatitude * Math.PI / 180);
+            const projected = points.map(point => ({
+                x: point.longitude * longitudeScale,
+                y: point.latitude
+            }));
+            const minX = Math.min(...projected.map(point => point.x));
+            const maxX = Math.max(...projected.map(point => point.x));
+            const minY = Math.min(...projected.map(point => point.y));
+            const maxY = Math.max(...projected.map(point => point.y));
+            const rangeX = maxX - minX || 1;
+            const rangeY = maxY - minY || 1;
+            const padding = 18 * scale;
+            const routeWidth = Math.max(1, width - padding * 2);
+            const routeHeight = Math.max(1, height - padding * 2);
+            const fitScale = Math.min(routeWidth / rangeX, routeHeight / rangeY);
+            const offsetX = x + (width - rangeX * fitScale) / 2;
+            const offsetY = y + (height - rangeY * fitScale) / 2;
+
+            ctx.beginPath();
+            projected.forEach((point, index) => {
+                const px = offsetX + (point.x - minX) * fitScale;
+                const py = offsetY + (maxY - point.y) * fitScale;
+                if (index === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            });
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = Math.max(2, 3 * scale);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            return true;
+        }
+
+        async function createRunPhoto(file) {
+            const status = document.getElementById('run-photo-status');
+            const canvas = document.getElementById('run-photo-preview');
+            const download = document.getElementById('run-photo-download');
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                status.textContent = 'Escolha um arquivo de imagem válido.';
+                return;
+            }
+            if (file.size > 30 * 1024 * 1024) {
+                status.textContent = 'A foto precisa ter menos de 30 MB.';
+                return;
+            }
+
+            const metrics = getRunPhotoMetrics();
+            if (!metrics) {
+                status.textContent = 'Registre uma corrida ou importe uma atividade antes de montar a foto.';
+                canvas.classList.add('hidden');
+                download.classList.add('hidden');
+                if (runPhotoDownloadUrl) {
+                    URL.revokeObjectURL(runPhotoDownloadUrl);
+                    runPhotoDownloadUrl = null;
+                }
+                return;
+            }
+
+            runPhotoFile = file;
+            status.textContent = 'Preparando a foto...';
+            const imageUrl = URL.createObjectURL(file);
+            try {
+                const image = new Image();
+                await new Promise((resolve, reject) => {
+                    image.onload = resolve;
+                    image.onerror = () => reject(new Error('Não foi possível abrir esta imagem.'));
+                    image.src = imageUrl;
+                });
+
+                const maxDimension = 2000;
+                const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+                const width = Math.max(1, Math.round(image.naturalWidth * scale));
+                const height = Math.max(1, Math.round(image.naturalHeight * scale));
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('Este navegador não permite editar a imagem.');
+                ctx.drawImage(image, 0, 0, width, height);
+
+                const unit = Math.min(width, height);
+                const unitScale = unit / 900;
+                const margin = 24 * unitScale;
+                const panelWidth = Math.min(width - margin * 2, 760 * unitScale);
+                const panelHeight = 160 * unitScale;
+                const panelX = margin;
+                const panelY = height - panelHeight - margin;
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.84)';
+                ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+                ctx.lineWidth = Math.max(1, 2 * unitScale);
+                ctx.strokeRect(panelX, panelY, panelWidth, panelHeight);
+
+                const textInset = 22 * unitScale;
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#7dd3fc';
+                ctx.font = `700 ${14 * unitScale}px Arial, sans-serif`;
+                ctx.fillText('CORRIDA • TAF', panelX + textInset, panelY + 13 * unitScale);
+                const metricsY = panelY + 43 * unitScale;
+                const metricWidth = (panelWidth - textInset * 2) / 3;
+                const metricData = [
+                    ['DISTÂNCIA', metrics.meters >= 1000
+                        ? `${(metrics.meters / 1000).toFixed(2)} km`
+                        : `${Math.round(metrics.meters)} m`],
+                    ['PACE MÉDIO', calculatePaceString(metrics.meters, metrics.elapsedSeconds)],
+                    ['DURAÇÃO', formatPhotoDuration(metrics.elapsedSeconds)]
+                ];
+                metricData.forEach((metric, index) => {
+                    const x = panelX + textInset + metricWidth * index;
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = `600 ${11 * unitScale}px Arial, sans-serif`;
+                    ctx.fillText(metric[0], x, metricsY);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `700 ${20 * unitScale}px Arial, sans-serif`;
+                    ctx.fillText(metric[1], x, metricsY + 22 * unitScale);
+                });
+
+                let hasRoute = false;
+                if (metrics.hasGps) {
+                    const mapWidth = Math.min(width * 0.29, 300 * unitScale);
+                    const mapHeight = Math.min(height * 0.25, 210 * unitScale);
+                    const mapX = width - mapWidth - margin;
+                    const mapY = margin;
+                    ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+                    ctx.fillRect(mapX, mapY, mapWidth, mapHeight);
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+                    ctx.lineWidth = Math.max(1, 2 * unitScale);
+                    ctx.strokeRect(mapX, mapY, mapWidth, mapHeight);
+                    ctx.fillStyle = '#bae6fd';
+                    ctx.font = `700 ${11 * unitScale}px Arial, sans-serif`;
+                    ctx.textBaseline = 'top';
+                    ctx.fillText('TRAJETO GPS', mapX + 10 * unitScale, mapY + 8 * unitScale);
+                    const routeInset = 12 * unitScale;
+                    hasRoute = drawPhotoRoute(
+                        ctx,
+                        metrics.track,
+                        mapX + routeInset,
+                        mapY + 30 * unitScale,
+                        mapWidth - routeInset * 2,
+                        mapHeight - 40 * unitScale,
+                        unitScale
+                    );
+                    if (!hasRoute) {
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.font = `600 ${10 * unitScale}px Arial, sans-serif`;
+                        ctx.fillText('Trajeto indisponível', mapX + routeInset, mapY + mapHeight / 2);
+                    }
+                }
+                canvas.classList.remove('hidden');
+                const blob = await new Promise((resolve, reject) => {
+                    canvas.toBlob(result => result ? resolve(result) : reject(new Error('Não foi possível exportar a foto.')), 'image/jpeg', 0.92);
+                });
+                if (runPhotoDownloadUrl) URL.revokeObjectURL(runPhotoDownloadUrl);
+                runPhotoDownloadUrl = URL.createObjectURL(blob);
+                download.href = runPhotoDownloadUrl;
+                download.download = 'corrida-taf.jpg';
+                download.classList.remove('hidden');
+                status.textContent = hasRoute
+                    ? 'Foto pronta. O trajeto GPS aparece no canto superior direito.'
+                    : metrics.hasGps
+                        ? 'Foto pronta. Não há pontos GPS suficientes para desenhar o trajeto.'
+                        : 'Foto pronta. Esta corrida não tem dados GPS; o mapa não foi incluído.';
+            } catch (error) {
+                console.error('Erro ao criar foto da corrida:', error);
+                status.textContent = error instanceof Error ? error.message : 'Não foi possível criar a foto.';
+            } finally {
+                URL.revokeObjectURL(imageUrl);
+            }
+        }
+
+        function formatPhotoDuration(seconds) {
+            const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const remainingSeconds = totalSeconds % 60;
+            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+        }
+
+        function updateRunPhotoSelection() {
+            if (runPhotoFile) createRunPhoto(runPhotoFile);
         }
 
         function updateCounterUI() {
@@ -2973,6 +3274,7 @@
                     extraValue.textContent = `Faltam ${target - state.count}`;
                 }
             }
+            updateRunPhotoOptions();
 
             // Destaca o painel em verde quando a meta editável é atingida
             if (reached) {
@@ -3099,6 +3401,7 @@
             const list = document.getElementById('history-list');
             const countBadge = document.getElementById('history-count');
             const clearBtn = document.getElementById('clear-history-btn');
+            updateRunPhotoOptions();
 
             countBadge.textContent = state.history.length;
 
